@@ -1,6 +1,8 @@
-namespace CodeShare;
+using CodeShare.Interfaces;
 
-public class SettingsService
+namespace CodeShare.Services;
+
+public class SettingsService : ISettingsService
 {
     private string _developerName;
     public event EventHandler<string>? OnNameChanged;

@@ -1,3 +1,5 @@
+using CodeShare.Interfaces;
+using CodeShare.Models.DTOs;
 using Microsoft.AspNetCore.Mvc;
 
 namespace CodeShare.Controllers;
@@ -6,16 +8,29 @@ namespace CodeShare.Controllers;
 [Route("api/shares")]
 public class SharesController : ControllerBase
 {
-    private readonly SharingService _sharingService;
+    private readonly ISharingService _sharingService;
+    private readonly IFileService _fileService;
     private readonly ILogger<SharesController> _logger;
 
-    public SharesController(SharingService sharingService, ILogger<SharesController> logger)
+    public SharesController(ISharingService sharingService, IFileService fileService, ILogger<SharesController> logger)
     {
         _sharingService = sharingService;
+        _fileService = fileService;
         _logger = logger;
     }
 
     private string GetRemoteIp() => HttpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown";
+
+    [HttpGet("discover")]
+    public IActionResult DiscoverAccessibleShares()
+    {
+        var remoteIp = GetRemoteIp();
+        var accessibleShares = _sharingService.GetSharesForIp(remoteIp)
+            .Select(s => new { alias = s.Alias, path = s.LocalPath }) // Path is informational
+            .ToList();
+            
+        return Ok(accessibleShares);
+    }
 
     [HttpGet("tree/{alias}")]
     public IActionResult GetTree(string alias, [FromQuery] string path = "")
@@ -29,10 +44,10 @@ public class SharesController : ControllerBase
             return NotFound(new { message = "Share not found or access denied." });
         }
 
-        var fullPath = Path.Combine(share.LocalPath, path.TrimStart('/', '\\'));
+        var fullPath = _fileService.GetFullPath(share.LocalPath, path);
         if (!Directory.Exists(fullPath)) return NotFound(new { message = "Path not found." });
 
-        var tree = BuildTree(fullPath, path, share.LocalPath, alias);
+        var tree = _fileService.BuildTree(fullPath, path, share.Alias, $"/{alias}");
         return Ok(tree);
     }
 
@@ -48,24 +63,23 @@ public class SharesController : ControllerBase
             return NotFound(new { message = "Share not found or access denied." });
         }
 
+        if (!share.AllowUpload)
+        {
+            _logger.LogWarning("Upload blocked for IP {IP} to share {Alias}: Upload permission disabled.", remoteIp, alias);
+            return Forbid();
+        }
+
         if (request.File == null || request.File.Length == 0) return BadRequest(new { message = "File required." });
 
-        var targetDir = Path.Combine(share.LocalPath, (request.Path ?? "").TrimStart('/', '\\'));
-        Directory.CreateDirectory(targetDir);
-
-        var filePath = Path.Combine(targetDir, request.File.FileName);
+        var targetDir = _fileService.GetFullPath(share.LocalPath, request.Path ?? "");
+        var fullFilePath = await _fileService.SaveFileAsync(targetDir, request.File);
         
-        // Log who is sending the file (for informational purposes)
         var senderName = Request.Headers["X-Sender-Name"].ToString() ?? "Unknown";
         _logger.LogInformation("Receiving file {FileName} from {SenderName} ({IP}) to share {Alias}", 
             request.File.FileName, senderName, remoteIp, alias);
 
-        await using (var stream = System.IO.File.Create(filePath))
-        {
-            await request.File.CopyToAsync(stream);
-        }
-
-        return Ok(new { status = "success", path = $"/{alias}/{(request.Path ?? "").Trim('/')}/{request.File.FileName}".Replace("//", "/") });
+        var relativeSavedPath = Path.GetRelativePath(share.LocalPath, fullFilePath).Replace('\\', '/');
+        return Ok(new { status = "success", path = $"/{alias}/{relativeSavedPath}" });
     }
 
     [HttpGet("exists/{alias}")]
@@ -76,35 +90,39 @@ public class SharesController : ControllerBase
 
         if (share == null) return NotFound(new { message = "Share not found or access denied." });
 
-        var fullPath = Path.Combine(share.LocalPath, path.TrimStart('/', '\\'));
-        var exists = System.IO.File.Exists(fullPath) || Directory.Exists(fullPath);
+        var fullPath = _fileService.GetFullPath(share.LocalPath, path);
+        var exists = _fileService.PathExists(fullPath, out bool isDirectory);
         
-        return Ok(new { exists, is_directory = Directory.Exists(fullPath) });
+        return Ok(new { exists, is_directory = isDirectory });
     }
 
-    private TreeNode BuildTree(string currentPath, string relativePath, string rootPath, string alias)
+    [HttpGet("download/{alias}")]
+    public IActionResult DownloadFile(string alias, [FromQuery] string path)
     {
-        var info = new DirectoryInfo(currentPath);
-        var children = new List<TreeNode>();
+        var remoteIp = GetRemoteIp();
+        var share = _sharingService.GetShareForIp(alias, remoteIp);
 
-        foreach (var dir in info.GetDirectories())
+        if (share == null)
         {
-            children.Add(BuildTree(dir.FullName, Path.Combine(relativePath, dir.Name), rootPath, alias));
+            _logger.LogWarning("Download denied for IP {IP} from share {Alias}", remoteIp, alias);
+            return NotFound(new { message = "Share not found or access denied." });
         }
 
-        foreach (var file in info.GetFiles())
+        if (!share.AllowDownload)
         {
-            children.Add(new TreeNode(file.Name, $"/{alias}/{Path.Combine(relativePath, file.Name)}".Replace("\\", "/"), false, null));
+            _logger.LogWarning("Download blocked for IP {IP} from share {Alias}: Download permission disabled.", remoteIp, alias);
+            return Forbid();
         }
 
-        return new TreeNode(info.Name, $"/{alias}/{relativePath}".Replace("\\", "/"), true, children);
-    }
+        var fullPath = _fileService.GetFullPath(share.LocalPath, path);
+        if (!System.IO.File.Exists(fullPath))
+        {
+            return NotFound(new { message = "File not found." });
+        }
 
-    public class UploadRequest
-    {
-        public IFormFile? File { get; set; }
-        public string? Path { get; set; }
+        _logger.LogInformation("Serving file {Path} from share {Alias} to {IP}", path, alias, remoteIp);
+        
+        // Return the file as a stream
+        return PhysicalFile(fullPath, "application/octet-stream", Path.GetFileName(fullPath));
     }
-
-    private record TreeNode(string name, string path, bool is_directory, List<TreeNode>? children);
 }
