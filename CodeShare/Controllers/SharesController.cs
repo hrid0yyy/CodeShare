@@ -26,7 +26,13 @@ public class SharesController : ControllerBase
     {
         var remoteIp = GetRemoteIp();
         var accessibleShares = _sharingService.GetSharesForIp(remoteIp)
-            .Select(s => new { alias = s.Alias, path = s.LocalPath }) // Path is informational
+            .Select(s => new 
+            { 
+                alias = s.Alias, 
+                path = s.LocalPath,
+                allow_upload = s.AllowUpload,
+                allow_download = s.AllowDownload
+            })
             .ToList();
             
         return Ok(accessibleShares);
@@ -66,7 +72,7 @@ public class SharesController : ControllerBase
         if (!share.AllowUpload)
         {
             _logger.LogWarning("Upload blocked for IP {IP} to share {Alias}: Upload permission disabled.", remoteIp, alias);
-            return Forbid();
+            return StatusCode(StatusCodes.Status403Forbidden, new { message = "Upload permission disabled for this share." });
         }
 
         if (request.File == null || request.File.Length == 0) return BadRequest(new { message = "File required." });
@@ -111,7 +117,7 @@ public class SharesController : ControllerBase
         if (!share.AllowDownload)
         {
             _logger.LogWarning("Download blocked for IP {IP} from share {Alias}: Download permission disabled.", remoteIp, alias);
-            return Forbid();
+            return StatusCode(StatusCodes.Status403Forbidden, new { message = "Download permission disabled for this share." });
         }
 
         var fullPath = _fileService.GetFullPath(share.LocalPath, path);
