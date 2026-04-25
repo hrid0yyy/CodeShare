@@ -7,9 +7,9 @@ public class FileService : IFileService
 {
     private readonly string _defaultRoot;
 
-    public FileService()
+    public FileService(string? defaultRoot = null)
     {
-        _defaultRoot = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "CodeShare");
+        _defaultRoot = defaultRoot ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "CodeShare");
         Directory.CreateDirectory(_defaultRoot);
     }
 
