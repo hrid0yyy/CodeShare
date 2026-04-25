@@ -27,7 +27,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\CodeShare\CodeShare.csproj" />
+    <ProjectReference Include="..\CodeShare.Api\CodeShare.Api.csproj" />
   </ItemGroup>
 
 </Project>
