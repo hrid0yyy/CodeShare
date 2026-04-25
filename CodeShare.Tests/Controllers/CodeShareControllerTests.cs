@@ -81,6 +81,21 @@ public class CodeShareControllerTests
     }
 
     [Fact]
+    public void SetUsername_ResponseContainsUpdatedUsername()
+    {
+        _settingsMock.SetupSet(s => s.DeveloperName = "carol");
+        _settingsMock.Setup(s => s.DeveloperName).Returns("carol");
+        var controller = CreateController();
+
+        var result = controller.SetUsername(new UsernameUpdate { Username = "carol" }) as OkObjectResult;
+
+        Assert.NotNull(result);
+        var body = result!.Value!;
+        var currentUsername = body.GetType().GetProperty("current_username")?.GetValue(body)?.ToString();
+        Assert.Equal("carol", currentUsername);
+    }
+
+    [Fact]
     public void SetUsername_WithEmptyName_ReturnsBadRequest()
     {
         var controller = CreateController();
@@ -121,6 +136,20 @@ public class CodeShareControllerTests
         Assert.Equal(teammates, result!.Value);
     }
 
+    [Fact]
+    public async Task GetTeammates_WithEmptyList_ReturnsOkWithEmptyList()
+    {
+        _peerServiceMock.Setup(p => p.DiscoverTeammatesAsync()).ReturnsAsync(new List<TeammateDto>());
+        var controller = CreateController();
+
+        var result = await controller.GetTeammates() as OkObjectResult;
+
+        Assert.NotNull(result);
+        var list = result!.Value as List<TeammateDto>;
+        Assert.NotNull(list);
+        Assert.Empty(list);
+    }
+
     // --- Exists ---
 
     [Fact]
@@ -139,6 +168,24 @@ public class CodeShareControllerTests
         var body = result!.Value!;
         var exists = (bool)body.GetType().GetProperty("exists")!.GetValue(body)!;
         Assert.True(exists);
+    }
+
+    [Fact]
+    public void Exists_WhenPathDoesNotExist_ReturnsOkWithFalse()
+    {
+        _fileServiceMock.Setup(f => f.NormalizeRelativePath("gone.txt")).Returns("gone.txt");
+        _fileServiceMock.Setup(f => f.GetDefaultRoot()).Returns("/root");
+        _fileServiceMock.Setup(f => f.GetFullPath("/root", "gone.txt")).Returns("/root/gone.txt");
+        _fileServiceMock.Setup(f => f.PathExists("/root/gone.txt", out It.Ref<bool>.IsAny))
+            .Returns((string _, out bool isDir) => { isDir = false; return false; });
+        var controller = CreateController();
+
+        var result = controller.Exists("gone.txt") as OkObjectResult;
+
+        Assert.NotNull(result);
+        var body = result!.Value!;
+        var exists = (bool)body.GetType().GetProperty("exists")!.GetValue(body)!;
+        Assert.False(exists);
     }
 
     [Fact]
@@ -281,5 +328,19 @@ public class CodeShareControllerTests
             if (Directory.Exists(tmpRoot))
                 Directory.Delete(tmpRoot, recursive: true);
         }
+    }
+
+    [Fact]
+    public async Task Upload_WithZeroLengthFile_ReturnsBadRequest()
+    {
+        var fileMock = new Mock<IFormFile>();
+        fileMock.Setup(f => f.Length).Returns(0);
+        var controller = CreateController();
+        var request = new UploadRequest { File = fileMock.Object, Path = "" };
+
+        var result = await controller.Upload(request) as BadRequestObjectResult;
+
+        Assert.NotNull(result);
+        Assert.Equal(400, result!.StatusCode);
     }
 }

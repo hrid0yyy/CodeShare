@@ -175,7 +175,7 @@ public class SharesControllerTests
     }
 
     [Fact]
-    public async Task Upload_WithUploadNotAllowed_ReturnsForbid()
+    public async Task Upload_WithUploadNotAllowed_Returns403()
     {
         var share = MakeShare("myshare", "/sharepath", allowUpload: false);
         _sharingMock.Setup(s => s.GetShareForIp("myshare", "192.168.1.5")).Returns(share);
@@ -184,9 +184,10 @@ public class SharesControllerTests
         var controller = CreateController();
         var request = new UploadRequest { File = fileMock.Object };
 
-        var result = await controller.Upload("myshare", request);
+        var result = await controller.Upload("myshare", request) as ObjectResult;
 
-        Assert.IsType<ForbidResult>(result);
+        Assert.NotNull(result);
+        Assert.Equal(403, result!.StatusCode);
     }
 
     [Fact]
@@ -253,15 +254,16 @@ public class SharesControllerTests
     }
 
     [Fact]
-    public void DownloadFile_WithDownloadNotAllowed_ReturnsForbid()
+    public void DownloadFile_WithDownloadNotAllowed_Returns403()
     {
         var share = MakeShare("myshare", "/sharepath", allowDownload: false);
         _sharingMock.Setup(s => s.GetShareForIp("myshare", "192.168.1.5")).Returns(share);
         var controller = CreateController();
 
-        var result = controller.DownloadFile("myshare", "file.txt");
+        var result = controller.DownloadFile("myshare", "file.txt") as ObjectResult;
 
-        Assert.IsType<ForbidResult>(result);
+        Assert.NotNull(result);
+        Assert.Equal(403, result!.StatusCode);
     }
 
     [Fact]
@@ -299,5 +301,84 @@ public class SharesControllerTests
         {
             File.Delete(tmpFile);
         }
+    }
+
+    // --- Upload (additional) ---
+
+    [Fact]
+    public async Task Upload_WithZeroLengthFile_ReturnsBadRequest()
+    {
+        var share = MakeShare("myshare", "/sharepath", allowUpload: true);
+        _sharingMock.Setup(s => s.GetShareForIp("myshare", "192.168.1.5")).Returns(share);
+        var fileMock = new Mock<IFormFile>();
+        fileMock.Setup(f => f.Length).Returns(0);
+        var controller = CreateController();
+        var request = new UploadRequest { File = fileMock.Object };
+
+        var result = await controller.Upload("myshare", request) as BadRequestObjectResult;
+
+        Assert.NotNull(result);
+        Assert.Equal(400, result!.StatusCode);
+    }
+
+    // --- CheckExists (additional) ---
+
+    [Fact]
+    public void CheckExists_WhenPathDoesNotExist_ReturnsOkWithFalse()
+    {
+        var share = MakeShare("myshare", "/sharepath");
+        _sharingMock.Setup(s => s.GetShareForIp("myshare", "192.168.1.5")).Returns(share);
+        _fileServiceMock.Setup(f => f.GetFullPath("/sharepath", "missing.txt")).Returns("/sharepath/missing.txt");
+        _fileServiceMock.Setup(f => f.PathExists("/sharepath/missing.txt", out It.Ref<bool>.IsAny))
+            .Returns((string _, out bool isDir) => { isDir = false; return false; });
+        var controller = CreateController();
+
+        var result = controller.CheckExists("myshare", "missing.txt") as OkObjectResult;
+
+        Assert.NotNull(result);
+        var body = result!.Value!;
+        var exists = (bool)body.GetType().GetProperty("exists")!.GetValue(body)!;
+        Assert.False(exists);
+    }
+
+    [Fact]
+    public void CheckExists_WhenPathIsDirectory_ReturnsIsDirTrue()
+    {
+        var share = MakeShare("myshare", "/sharepath");
+        _sharingMock.Setup(s => s.GetShareForIp("myshare", "192.168.1.5")).Returns(share);
+        _fileServiceMock.Setup(f => f.GetFullPath("/sharepath", "subdir")).Returns("/sharepath/subdir");
+        _fileServiceMock.Setup(f => f.PathExists("/sharepath/subdir", out It.Ref<bool>.IsAny))
+            .Returns((string _, out bool isDir) => { isDir = true; return true; });
+        var controller = CreateController();
+
+        var result = controller.CheckExists("myshare", "subdir") as OkObjectResult;
+
+        Assert.NotNull(result);
+        var body = result!.Value!;
+        var isDirectory = (bool)body.GetType().GetProperty("is_directory")!.GetValue(body)!;
+        Assert.True(isDirectory);
+    }
+
+    // --- DiscoverAccessibleShares (additional) ---
+
+    [Fact]
+    public void DiscoverAccessibleShares_ResponseContainsExpectedShareProperties()
+    {
+        var shares = new List<ShareEntry> { MakeShare("alpha", "/path/alpha", allowUpload: true, allowDownload: true) };
+        _sharingMock.Setup(s => s.GetSharesForIp("192.168.1.5")).Returns(shares);
+        var controller = CreateController();
+
+        var result = controller.DiscoverAccessibleShares() as OkObjectResult;
+
+        Assert.NotNull(result);
+        var list = (result!.Value as System.Collections.IEnumerable)!.Cast<object>().ToList();
+        Assert.Single(list);
+        var item = list[0];
+        var alias = item.GetType().GetProperty("alias")?.GetValue(item)?.ToString();
+        var allowUpload = (bool)item.GetType().GetProperty("allow_upload")!.GetValue(item)!;
+        var allowDownload = (bool)item.GetType().GetProperty("allow_download")!.GetValue(item)!;
+        Assert.Equal("alpha", alias);
+        Assert.True(allowUpload);
+        Assert.True(allowDownload);
     }
 }
