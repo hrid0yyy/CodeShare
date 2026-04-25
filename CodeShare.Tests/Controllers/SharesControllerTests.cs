@@ -234,7 +234,8 @@ public class SharesControllerTests
         }
         finally
         {
-            Directory.Delete(tmpRoot, recursive: true);
+            if (Directory.Exists(tmpRoot))
+                Directory.Delete(tmpRoot, recursive: true);
         }
     }
 
