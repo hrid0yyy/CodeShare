@@ -1,0 +1,30 @@
+name: CI
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+    branches: ["**"]
+
+jobs:
+  test:
+    name: Build & Test
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+
+      - name: Restore dependencies
+        run: dotnet restore CodeShare.Tests/CodeShare.Tests.csproj
+
+      - name: Build
+        run: dotnet build CodeShare.Tests/CodeShare.Tests.csproj --no-restore --configuration Release
+
+      - name: Run tests
+        run: dotnet test CodeShare.Tests/CodeShare.Tests.csproj --no-build --configuration Release --verbosity normal

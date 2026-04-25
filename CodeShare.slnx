@@ -1,3 +1,4 @@
 <Solution>
   <Project Path="CodeShare/CodeShare.csproj" />
+  <Project Path="CodeShare.Tests/CodeShare.Tests.csproj" />
 </Solution>
