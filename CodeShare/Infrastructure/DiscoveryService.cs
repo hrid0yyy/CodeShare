@@ -1,15 +1,16 @@
+using CodeShare.Interfaces;
 using Makaretu.Dns;
 
-namespace CodeShare;
+namespace CodeShare.Infrastructure;
 
-public class DiscoveryService : IHostedService
+public class DiscoveryService : IDiscoveryService
 {
     private MulticastService? _mdns;
     private ServiceDiscovery? _discovery;
     private ServiceProfile? _service;
-    private readonly SettingsService _settings;
+    private readonly ISettingsService _settings;
 
-    public DiscoveryService(SettingsService settings)
+    public DiscoveryService(ISettingsService settings)
     {
         _settings = settings;
     }

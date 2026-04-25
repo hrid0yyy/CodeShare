@@ -1,6 +1,9 @@
 using ModelContextProtocol.Server;
-using Microsoft.Extensions.DependencyInjection;
 using Serilog;
+using CodeShare.Interfaces;
+using CodeShare.Services;
+using CodeShare.Infrastructure;
+using CodeShare.Mcp;
 
 namespace CodeShare
 {
@@ -8,19 +11,7 @@ namespace CodeShare
     {
         public static async Task Main(string[] args)
         {
-            var documentsPath = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
-            var logDirectory = Path.Combine(documentsPath, "CodeShare", "logs");
-            Directory.CreateDirectory(logDirectory);
-            var logPath = Path.Combine(logDirectory, "codeshare.log");
-            
-            // Configure Serilog
-            Log.Logger = new LoggerConfiguration()
-                .MinimumLevel.Debug()
-                .WriteTo.File(logPath, 
-                    rollingInterval: RollingInterval.Day, // Creates a new file each day for better organization
-                    shared: true,
-                    retainedFileCountLimit: 7) // Keep 7 days of logs
-                .CreateLogger();
+            ConfigureLogging();
 
             try
             {
@@ -31,17 +22,16 @@ namespace CodeShare
                 Log.Information("Application starting. Mode: {Mode}, Username: {Username}", 
                     isMcp ? "MCP + Web" : "Web Only", username ?? "Default");
 
-                // Check for folder permissions (Controlled Folder Access)
-                CheckFolderPermissions();
+                // Check for folder permissions
+                var fileService = new FileService();
+                CheckFolderPermissions(fileService.GetDefaultRoot());
 
                 if (isMcp)
                 {
                     var webApp = CreateWebApplication(args, username, silenceConsole: true);
                     _ = webApp.RunAsync();
 
-                    await RunMcpServer(args, username, 
-                        webApp.Services.GetRequiredService<SettingsService>(),
-                        webApp.Services.GetRequiredService<SharingService>());
+                    await RunMcpServer(args, webApp.Services);
                     return;
                 }
 
@@ -58,15 +48,29 @@ namespace CodeShare
             }
         }
 
-        private static void CheckFolderPermissions()
+        private static void ConfigureLogging()
         {
-            var root = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "CodeShare");
+            var documentsPath = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
+            var logDirectory = Path.Combine(documentsPath, "CodeShare", "logs");
+            Directory.CreateDirectory(logDirectory);
+            var logPath = Path.Combine(logDirectory, "codeshare.log");
+            
+            Log.Logger = new LoggerConfiguration()
+                .MinimumLevel.Debug()
+                .WriteTo.File(logPath, 
+                    rollingInterval: RollingInterval.Day,
+                    shared: true,
+                    retainedFileCountLimit: 7)
+                .CreateLogger();
+        }
+
+        private static void CheckFolderPermissions(string root)
+        {
             Directory.CreateDirectory(root);
             var testFile = Path.Combine(root, ".permission_test");
 
             try
             {
-                // Attempt to create and delete a test file to verify write access
                 File.WriteAllText(testFile, "test");
                 File.Delete(testFile);
                 Log.Information("Folder write permissions verified.");
@@ -79,7 +83,6 @@ namespace CodeShare
 
                 try
                 {
-                    // Open the Ransomware protection page directly
                     System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
                     {
                         FileName = "windowsdefender://ransomwareprotection",
@@ -100,13 +103,10 @@ namespace CodeShare
         private static WebApplication CreateWebApplication(string[] args, string? username, bool silenceConsole)
         {
             var builder = WebApplication.CreateBuilder(args);
-
-            // Use Serilog for all logging
             builder.Host.UseSerilog();
 
             if (silenceConsole)
             {
-                // In MCP mode, we MUST NOT log to console as it corrupts the protocol
                 builder.Logging.ClearProviders();
             }
 
@@ -117,8 +117,12 @@ namespace CodeShare
                 builder.Configuration["DeveloperName"] = username;
             }
 
-            builder.Services.AddSingleton<SettingsService>();
-            builder.Services.AddSingleton<SharingService>();
+            // Register Services
+            builder.Services.AddSingleton<ISettingsService, SettingsService>();
+            builder.Services.AddSingleton<ISharingService, SharingService>();
+            builder.Services.AddSingleton<IFileService, FileService>();
+            builder.Services.AddSingleton<IPeerService, PeerService>();
+            
             builder.Services.AddControllers();
             builder.Services.AddEndpointsApiExplorer();
             builder.Services.AddSwaggerGen();
@@ -138,16 +142,18 @@ namespace CodeShare
             return app;
         }
 
-        private static async Task RunMcpServer(string[] args, string? username, SettingsService settings, SharingService sharing)
+        private static async Task RunMcpServer(string[] args, IServiceProvider serviceProvider)
         {
             var builder = Host.CreateApplicationBuilder(args);
-            
-            // McpServer host should also use Serilog but NOT console
             builder.Logging.ClearProviders();
             builder.Services.AddSerilog();
 
-            builder.Services.AddSingleton(settings);
-            builder.Services.AddSingleton(sharing);
+            // Share the same service instances
+            builder.Services.AddSingleton(serviceProvider.GetRequiredService<ISettingsService>());
+            builder.Services.AddSingleton(serviceProvider.GetRequiredService<ISharingService>());
+            builder.Services.AddSingleton(serviceProvider.GetRequiredService<IFileService>());
+            builder.Services.AddSingleton(serviceProvider.GetRequiredService<IPeerService>());
+
             builder.Services
                 .AddMcpServer()
                 .WithStdioServerTransport()
@@ -158,4 +164,3 @@ namespace CodeShare
         }
     }
 }
-
