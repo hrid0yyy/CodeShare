@@ -157,7 +157,7 @@ namespace CodeShare
             builder.Services
                 .AddMcpServer()
                 .WithStdioServerTransport()
-                .WithToolsFromAssembly();
+                .WithToolsFromAssembly(typeof(McpTools).Assembly);
 
             var host = builder.Build();
             await host.RunAsync();
