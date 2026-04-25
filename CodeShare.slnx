@@ -1,4 +1,6 @@
 <Solution>
-  <Project Path="CodeShare/CodeShare.csproj" />
+  <Project Path="CodeShare.Core/CodeShare.Core.csproj" />
+  <Project Path="CodeShare.Api/CodeShare.Api.csproj" />
+  <Project Path="CodeShare.Mcp/CodeShare.Mcp.csproj" />
   <Project Path="CodeShare.Tests/CodeShare.Tests.csproj" />
 </Solution>
