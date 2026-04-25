@@ -24,7 +24,7 @@ Primary goals:
 
 Non-goals (for now):
 
-- Premature performance optimisation (service mesh, gRPC, distributed tracing).
+- Premature performance optimization (service mesh, gRPC, distributed tracing).
 - Breaking the existing single-executable entry-point model unnecessarily.
 
 ---
