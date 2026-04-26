@@ -1,48 +1,38 @@
 # CodeShare
 
-CodeShare is a high-performance .NET 8 Web API and **MCP (Model Context Protocol) Server** designed for seamless local network file sharing and discovery. It allows developers and AI assistants to collaborate by discovering peers, sharing specific folders, and transmitting files directly between machines without a cloud intermediary.
+CodeShare is a high-performance .NET peer-to-peer collaboration hub designed for seamless local network file sharing and discovery. It allows developers, AI assistants, and teams to collaborate by discovering peers, sharing specific folders, and transmitting files directly between machines without a cloud intermediary.
 
 ## 🚀 Key Features
 
+- **Modern WPF Interface**: A beautiful Fluent-inspired desktop app for easy file management and peer discovery.
+- **Unified Node Engine**: Every instance (WPF or CLI) acts as a full peer capable of sending, receiving, and sharing.
 - **Automated Discovery**: Real-time mDNS advertising and scanning using Zeroconf.
-- **MCP Native**: Provides a rich set of tools for AI assistants (like Claude or Gemini) to manage files and teammates.
-- **Secure Sharing**: Virtual aliases allow you to share local folders with granular permissions. Access defaults to **private** for maximum security.
-- **Audit Logging**: All file interactions (uploads, downloads, browses) are recorded in an audit log.
-- **Multi-Mode Support**: Run as a Web API, an MCP Server, or both simultaneously.
-- **Zero Configuration**: Discovery and routing are handled automatically via usernames on your local LAN.
+- **MCP Native**: Provides a rich set of tools for AI assistants (like Claude or Gemini) to autonomously collaborate.
+- **Granular Security**: Restricted sharing with **Allowed Users/IPs** support—resolve teammates by username.
+- **Zero Configuration**: No complex setup; discovery is handled automatically on your local LAN.
 
 ## 🛠️ Architecture
 
-The project is structured into modular components for maximum flexibility:
-- **`CodeShare.Core`**: Domain logic, interfaces, and infrastructure (mDNS).
-- **`CodeShare.Hosting`**: Centralized service registration and shared hosting logic.
-- **`CodeShare.Api`**: RESTful controllers and HTTP pipeline (Web Mode).
-- **`CodeShare.Mcp`**: Tool implementations for AI integration (MCP Mode).
-
-Detailed Documentation:
-- [API Endpoints Reference](docs/api-endpoints.md)
-- [MCP Tools Reference](docs/mcp-tools.md)
-- [Architecture Plan](docs/architecture-plan.md)
+The project follows a modular, engine-based architecture:
+- **`CodeShare.Core`**: Business logic, interfaces, and P2P infrastructure.
+- **`CodeShare.Server`**: The unified node engine. Owns the HTTP API, Kestrel configuration, and security middleware.
+- **`CodeShare.Wpf`**: The human-facing desktop application.
+- **`CodeShare.Api`**: The agent-facing CLI and MCP host.
+- **`CodeShare.Mcp`**: Tool definitions for AI integration.
 
 ## 📦 Getting Started
 
-### Installation
-1. Download the [standalone executable](publish/standalone/CodeShare.exe).
-2. No .NET runtime installation is required for the standalone version.
+### 🖥️ Desktop Application (Recommended for Humans)
+The WPF app provides the full CodeShare experience with a modern UI.
+```powershell
+dotnet run --project CodeShare.Wpf/CodeShare.Wpf.csproj
+```
 
-### Usage
-Run the application using the following modes:
-- **Web Only**: `CodeShare.exe YourName` (Teammates can send you files).
-- **MCP Only**: `CodeShare.exe --mode mcp YourName` (AI integration only).
-- **Combined**: `CodeShare.exe --mode both YourName` (Recommended for full collaboration).
-
-### Command Line Flags
-| Flag | Description | Default |
-|------|-------------|---------|
-| `--mode` | `web`, `mcp`, or `both` | `web` |
-| `--user` | Your broadcasted developer name | N/A |
-| `--bind` | IP address to bind to | `127.0.0.1` |
-| `--port` | Port to listen on | `8000` |
+### 🤖 CLI / MCP Server (Recommended for AI Agents)
+The headless CLI is perfect for terminal use or background integration with AI tools.
+```powershell
+dotnet run --project CodeShare.Api/CodeShare.Api.csproj -- --mode both --user YourName
+```
 
 ### MCP Configuration
 Add this to your AI extension settings (e.g., `cline_mcp_settings.json`):
@@ -51,14 +41,20 @@ Add this to your AI extension settings (e.g., `cline_mcp_settings.json`):
 {
   "mcpServers": {
     "codeshare": {
-      "command": "C:/Path/To/CodeShare.exe",
-      "args": ["--mode", "both", "--user", "YourName"]
+      "command": "dotnet",
+      "args": [
+        "run",
+        "--project", "C:/Path/To/CodeShare.Api/CodeShare.Api.csproj",
+        "--",
+        "--mode", "both",
+        "--user", "YourName"
+      ]
     }
   }
 }
 ```
 
 ## 🔐 Security & Persistence
-- **Logs**: Located at `%USERPROFILE%/Documents/CodeShare/logs/codeshare.log`.
-- **Settings**: Your shares are saved at `%USERPROFILE%/Documents/CodeShare/settings/shares.json`.
-- **Default Share**: The `default` share points to `%USERPROFILE%/Documents/CodeShare` and is active by default with upload/download permissions for your local network.
+- **Audit Logs**: All transfers are recorded at `%USERPROFILE%/Documents/CodeShare/logs/codeshare.log`.
+- **Persistence**: Shared folders and permissions are saved at `%USERPROFILE%/Documents/CodeShare/settings/shares.json`.
+- **Access Control**: Every share can be restricted to specific teammates or IP addresses.

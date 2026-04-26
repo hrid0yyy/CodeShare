@@ -4,7 +4,7 @@ using CodeShare.Services;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 
-namespace CodeShare.Hosting
+namespace CodeShare.Server
 {
     public static class ServiceCollectionExtensions
     {
@@ -22,6 +22,12 @@ namespace CodeShare.Hosting
         {
             services.AddHostedService<DiscoveryService>();
             return services;
+        }
+
+        public static IMvcBuilder AddCodeShareControllers(this IServiceCollection services)
+        {
+            return services.AddControllers()
+                .AddApplicationPart(typeof(CodeShare.Server.Controllers.CodeShareController).Assembly);
         }
     }
 }

@@ -1,7 +1,7 @@
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Configuration;
 
-namespace CodeShare.Hosting
+namespace CodeShare.Server
 {
     public class BearerTokenMiddleware
     {

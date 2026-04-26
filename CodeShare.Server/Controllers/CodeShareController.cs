@@ -1,8 +1,10 @@
 using CodeShare.Interfaces;
 using CodeShare.Models.DTOs;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Logging;
+using Microsoft.AspNetCore.Http;
 
-namespace CodeShare.Controllers;
+namespace CodeShare.Server.Controllers;
 
 [ApiController]
 [Route("api")]
@@ -108,57 +110,5 @@ public class CodeShareController : ControllerBase
         var apiPath = "/" + Path.GetRelativePath(root, fullFilePath).Replace('\\', '/');
         
         return Ok(new { status = "success", saved_path = apiPath });
-    }
-
-    [HttpGet("exists")]
-    public IActionResult Exists([FromQuery] string? path)
-    {
-        var remoteIp = GetRemoteIp();
-        var share = _sharingService.GetShareForIp("default", remoteIp);
-
-        if (share == null) return NotFound(new { message = "Default share access denied." });
-
-        var relativePath = _fileService.NormalizeRelativePath(path);
-        if (relativePath is null || (string.IsNullOrWhiteSpace(relativePath) && path != null && path != ""))
-        {
-            return BadRequest(new { message = "Invalid relative path." });
-        }
-
-        var fullPath = _fileService.GetFullPath(share.LocalPath, relativePath);
-        var exists = _fileService.PathExists(fullPath, out bool isDirectory);
-
-        return Ok(new { exists, is_directory = isDirectory });
-    }
-
-    [HttpGet("tree")]
-    public IActionResult Tree([FromQuery] string? path)
-    {
-        var remoteIp = GetRemoteIp();
-        var share = _sharingService.GetShareForIp("default", remoteIp);
-
-        if (share == null) return NotFound(new { message = "Default share access denied." });
-
-        if (!share.AllowDownload)
-        {
-            _logger.LogWarning("AUDIT: Default Tree DENIED from {IP}. Reason: Download permission disabled.", remoteIp);
-            return StatusCode(StatusCodes.Status403Forbidden, new { message = "Browsing disabled on default share." });
-        }
-
-        var relativePath = _fileService.NormalizeRelativePath(path);
-        if (relativePath is null)
-        {
-            return BadRequest(new { message = "Invalid relative path." });
-        }
-
-        var root = share.LocalPath;
-        var fullPath = _fileService.GetFullPath(root, relativePath);
-        
-        if (!Directory.Exists(fullPath))
-        {
-            return NotFound(new { message = "Directory not found." });
-        }
-
-        var node = _fileService.BuildTree(fullPath, relativePath, RootName, "/");
-        return Ok(node);
     }
 }

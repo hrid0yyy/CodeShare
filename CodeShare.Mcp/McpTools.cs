@@ -96,33 +96,6 @@ public class McpTools
         return await _peerService.SendFileAsync(localFilePath, teammateName, shareAlias, remoteSubPath);
     }
 
-    [McpServerTool, Description("Checks if a file exists in your local dropzone.")]
-    public string CheckLocalExists([Description("Relative path to check.")] string path)
-    {
-        var root = _fileService.GetDefaultRoot();
-        var fullPath = _fileService.GetFullPath(root, path);
-        
-        if (_fileService.PathExists(fullPath, out bool isDirectory))
-        {
-            return $"Path '{path}' exists and is a {(isDirectory ? "directory" : "file")}.";
-        }
-        return $"Path '{path}' does not exist.";
-    }
-
-    [McpServerTool, Description("Lists files in your local dropzone.")]
-    public string ListLocalFiles([Description("Relative path to list.")] string path = "")
-    {
-        var root = _fileService.GetDefaultRoot();
-        var fullPath = _fileService.GetFullPath(root, path);
-
-        if (!Directory.Exists(fullPath)) return $"Error: Directory '{path}' does not exist.";
-        
-        var items = Directory.GetFileSystemEntries(fullPath)
-            .Select(p => Path.GetFileName(p) + (Directory.Exists(p) ? "/" : ""));
-            
-        return string.Join("\n", items);
-    }
-
     [McpServerTool, Description("Lists all teammates currently available on the local network (includes usernames and IPs).")]
     public async Task<string> ListTeammates()
     {
@@ -137,15 +110,6 @@ public class McpTools
     public async Task<string> ListTeammateShares([Description("The name of the teammate.")] string teammateName)
     {
         return await _peerService.ListTeammateSharesAsync(teammateName);
-    }
-
-    [McpServerTool, Description("Lists files inside a teammate's shared folder if you have access.")]
-    public async Task<string> ListTeammateFiles(
-        [Description("The name of the teammate.")] string teammateName,
-        [Description("The virtual share alias.")] string shareAlias,
-        [Description("Optional sub-path within that share.")] string remoteSubPath = "")
-    {
-        return await _peerService.ListTeammateFilesAsync(teammateName, shareAlias, remoteSubPath);
     }
 
     [McpServerTool, Description("Downloads a file from a teammate's shared folder to your local machine.")]

@@ -59,19 +59,6 @@ Uploads a file to the default share.
 - **Headers**: `X-Sender-Name` (Optional)
 - **Response**: `200 OK` on success, `403 Forbidden` if upload permission is disabled.
 
-### `GET /api/tree`
-Retrieves a recursive file tree of the default share.
-- **Query Params**: `path` (Optional sub-directory)
-- **Response**: `200 OK` (TreeNode structure)
-
-### `GET /api/exists`
-Checks if a path exists in the default share.
-- **Query Params**: `path`
-- **Response**: `200 OK`
-  ```json
-  { "exists": true, "is_directory": false }
-  ```
-
 ---
 
 ## 3. Virtual Share Endpoints (`/api/shares`)
@@ -92,11 +79,6 @@ Lists all shares that are accessible to the caller's IP address.
   ]
   ```
 
-### `GET /api/shares/tree/{alias}`
-Retrieves the file tree for a specific virtual share.
-- **Path Param**: `alias` - The share name.
-- **Query Param**: `path` (Optional sub-directory)
-
 ### `GET /api/shares/download/{alias}`
 Downloads a file from a specific virtual share.
 - **Path Param**: `alias`
@@ -109,9 +91,6 @@ Uploads a file to a specific virtual share.
 - **Path Param**: `alias`
 - **Fields**: `File`, `Path`
 - **Response**: `200 OK` or `403 Forbidden`.
-
-### `GET /api/shares/exists/{alias}`
-Checks if a path exists within a specific virtual share.
 
 ---
 

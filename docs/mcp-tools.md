@@ -17,14 +17,6 @@ Discovers which folders a specific teammate has shared with you.
     - `teammateName` (string): The name of the teammate (e.g., "sarah").
 - **Returns**: A list of virtual aliases (e.g., "frontend", "docs") available on that machine.
 
-### `ListTeammateFiles`
-Browses the contents of a teammate's shared folder.
-- **Arguments**:
-    - `teammateName` (string): The name of the teammate.
-    - `shareAlias` (string): The virtual name of the share.
-    - `remoteSubPath` (string, optional): Sub-directory to browse.
-- **Returns**: A list of files and directories.
-
 ### `DownloadFile`
 Downloads a file from a teammate's machine to your local system.
 - **Arguments**:
@@ -63,9 +55,6 @@ Lists all folders you are currently sharing with others.
 Stops sharing a folder.
 - **Arguments**:
     - `alias` (string): The alias of the share to remove.
-
-### `CheckLocalExists` / `ListLocalFiles`
-Utility tools for the AI to verify and browse your own `default` CodeShare dropzone.
 
 ---
 

@@ -121,31 +121,6 @@ public class PeerService : IPeerService
         }
     }
 
-    public async Task<string> ListTeammateFilesAsync(string teammateName, string shareAlias, string remoteSubPath = "")
-    {
-        var ip = await ResolveTeammateIpAsync(teammateName);
-        if (ip == null) return $"Error: Could not find teammate '{teammateName}'.";
-
-        try
-        {
-            var url = $"http://{ip}:8000/api/shares/tree/{shareAlias}?path={Uri.EscapeDataString(remoteSubPath)}";
-            var response = await HttpClient.GetAsync(url);
-            if (!response.IsSuccessStatusCode) return $"Error: Access denied or folder not found on {teammateName}.";
-
-            var json = await response.Content.ReadAsStringAsync();
-            var tree = JsonSerializer.Deserialize<TreeNode>(json, new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
-            
-            if (tree == null) return "Error: Could not parse file list.";
-
-            var items = tree.Children?.Select(c => c.Name + (c.IsDirectory ? "/" : "")) ?? Enumerable.Empty<string>();
-            return $"Files in {teammateName}/{shareAlias}/{remoteSubPath}:\n" + string.Join("\n", items);
-        }
-        catch (Exception ex)
-        {
-            return $"Error: {ex.Message}";
-        }
-    }
-
     public async Task<string> DownloadFileAsync(string teammateName, string shareAlias, string remoteSubPath, string localDestinationDirectory)
     {
         var ip = await ResolveTeammateIpAsync(teammateName);

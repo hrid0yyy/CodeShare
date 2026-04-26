@@ -14,4 +14,4 @@
     <ProjectReference Include="..\CodeShare.Core\CodeShare.Core.csproj" />
   </ItemGroup>
 
-</Project>
+  </Project>

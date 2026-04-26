@@ -1,8 +1,10 @@
 using CodeShare.Interfaces;
 using CodeShare.Models.DTOs;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Logging;
+using Microsoft.AspNetCore.Http;
 
-namespace CodeShare.Controllers;
+namespace CodeShare.Server.Controllers;
 
 [ApiController]
 [Route("api/shares")]
@@ -38,31 +40,6 @@ public class SharesController : ControllerBase
         return Ok(accessibleShares);
     }
 
-    [HttpGet("tree/{alias}")]
-    public IActionResult GetTree(string alias, [FromQuery] string path = "")
-    {
-        var remoteIp = GetRemoteIp();
-        var share = _sharingService.GetShareForIp(alias, remoteIp);
-        
-        if (share == null)
-        {
-            _logger.LogWarning("AUDIT: Tree Access DENIED from {IP} to share {Alias}. Reason: Share not found or IP not allowed.", remoteIp, alias);
-            return NotFound(new { message = "Share not found or access denied." });
-        }
-
-        if (!share.AllowDownload)
-        {
-            _logger.LogWarning("AUDIT: Tree Access DENIED from {IP} to share {Alias}. Reason: Download permission disabled.", remoteIp, alias);
-            return StatusCode(StatusCodes.Status403Forbidden, new { message = "Browsing disabled for this share." });
-        }
-
-        var fullPath = _fileService.GetFullPath(share.LocalPath, path);
-        if (!Directory.Exists(fullPath)) return NotFound(new { message = "Path not found." });
-
-        var tree = _fileService.BuildTree(fullPath, path, share.Alias, $"/{alias}");
-        return Ok(tree);
-    }
-
     [HttpPost("upload/{alias}")]
     public async Task<IActionResult> Upload(string alias, [FromForm] UploadRequest request)
     {
@@ -92,20 +69,6 @@ public class SharesController : ControllerBase
 
         var relativeSavedPath = Path.GetRelativePath(share.LocalPath, fullFilePath).Replace('\\', '/');
         return Ok(new { status = "success", path = $"/{alias}/{relativeSavedPath}" });
-    }
-
-    [HttpGet("exists/{alias}")]
-    public IActionResult CheckExists(string alias, [FromQuery] string path)
-    {
-        var remoteIp = GetRemoteIp();
-        var share = _sharingService.GetShareForIp(alias, remoteIp);
-
-        if (share == null) return NotFound(new { message = "Share not found or access denied." });
-
-        var fullPath = _fileService.GetFullPath(share.LocalPath, path);
-        var exists = _fileService.PathExists(fullPath, out bool isDirectory);
-        
-        return Ok(new { exists, is_directory = isDirectory });
     }
 
     [HttpGet("download/{alias}")]

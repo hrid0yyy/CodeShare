@@ -1,5 +1,5 @@
 using System.Net;
-using CodeShare.Controllers;
+using CodeShare.Server.Controllers;
 using CodeShare.Interfaces;
 using CodeShare.Models;
 using CodeShare.Models.DTOs;
@@ -81,81 +81,6 @@ public class SharesControllerTests
         var list = result!.Value as IEnumerable<object>;
         Assert.NotNull(list);
         Assert.Empty(list);
-    }
-
-    // --- Tree ---
-
-    [Fact]
-    public void GetTree_WithValidAliasAndPath_ReturnsOkWithTree()
-    {
-        var tmpDir = Path.GetTempPath();
-        var share = MakeShare("myshare", tmpDir);
-        _sharingMock.Setup(s => s.GetShareForIp("myshare", "192.168.1.5")).Returns(share);
-        _fileServiceMock.Setup(f => f.GetFullPath(tmpDir, "")).Returns(tmpDir);
-        var node = new TreeNode("myshare", "/myshare", true, new List<TreeNode>());
-        _fileServiceMock.Setup(f => f.BuildTree(tmpDir, "", "myshare", "/myshare")).Returns(node);
-        var controller = CreateController();
-
-        var result = controller.GetTree("myshare", "") as OkObjectResult;
-
-        Assert.NotNull(result);
-        Assert.Equal(node, result!.Value);
-    }
-
-    [Fact]
-    public void GetTree_WithUnknownAlias_ReturnsNotFound()
-    {
-        _sharingMock.Setup(s => s.GetShareForIp("unknown", "192.168.1.5")).Returns((ShareEntry?)null);
-        var controller = CreateController();
-
-        var result = controller.GetTree("unknown");
-
-        Assert.IsType<NotFoundObjectResult>(result);
-    }
-
-    [Fact]
-    public void GetTree_WithNonExistingDirectory_ReturnsNotFound()
-    {
-        var nonExisting = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString());
-        var share = MakeShare("myshare", "/sharepath");
-        _sharingMock.Setup(s => s.GetShareForIp("myshare", "192.168.1.5")).Returns(share);
-        _fileServiceMock.Setup(f => f.GetFullPath("/sharepath", "sub")).Returns(nonExisting);
-        var controller = CreateController();
-
-        var result = controller.GetTree("myshare", "sub");
-
-        Assert.IsType<NotFoundObjectResult>(result);
-    }
-
-    // --- Exists ---
-
-    [Fact]
-    public void CheckExists_WithValidShareAndPath_ReturnsOk()
-    {
-        var share = MakeShare("myshare", "/sharepath");
-        _sharingMock.Setup(s => s.GetShareForIp("myshare", "192.168.1.5")).Returns(share);
-        _fileServiceMock.Setup(f => f.GetFullPath("/sharepath", "file.txt")).Returns("/sharepath/file.txt");
-        _fileServiceMock.Setup(f => f.PathExists("/sharepath/file.txt", out It.Ref<bool>.IsAny))
-            .Returns((string _, out bool isDir) => { isDir = false; return true; });
-        var controller = CreateController();
-
-        var result = controller.CheckExists("myshare", "file.txt") as OkObjectResult;
-
-        Assert.NotNull(result);
-        var body = result!.Value!;
-        var exists = (bool)body.GetType().GetProperty("exists")!.GetValue(body)!;
-        Assert.True(exists);
-    }
-
-    [Fact]
-    public void CheckExists_WithUnknownShare_ReturnsNotFound()
-    {
-        _sharingMock.Setup(s => s.GetShareForIp("ghost", "192.168.1.5")).Returns((ShareEntry?)null);
-        var controller = CreateController();
-
-        var result = controller.CheckExists("ghost", "file.txt");
-
-        Assert.IsType<NotFoundObjectResult>(result);
     }
 
     // --- Upload ---
@@ -319,44 +244,6 @@ public class SharesControllerTests
 
         Assert.NotNull(result);
         Assert.Equal(400, result!.StatusCode);
-    }
-
-    // --- CheckExists (additional) ---
-
-    [Fact]
-    public void CheckExists_WhenPathDoesNotExist_ReturnsOkWithFalse()
-    {
-        var share = MakeShare("myshare", "/sharepath");
-        _sharingMock.Setup(s => s.GetShareForIp("myshare", "192.168.1.5")).Returns(share);
-        _fileServiceMock.Setup(f => f.GetFullPath("/sharepath", "missing.txt")).Returns("/sharepath/missing.txt");
-        _fileServiceMock.Setup(f => f.PathExists("/sharepath/missing.txt", out It.Ref<bool>.IsAny))
-            .Returns((string _, out bool isDir) => { isDir = false; return false; });
-        var controller = CreateController();
-
-        var result = controller.CheckExists("myshare", "missing.txt") as OkObjectResult;
-
-        Assert.NotNull(result);
-        var body = result!.Value!;
-        var exists = (bool)body.GetType().GetProperty("exists")!.GetValue(body)!;
-        Assert.False(exists);
-    }
-
-    [Fact]
-    public void CheckExists_WhenPathIsDirectory_ReturnsIsDirTrue()
-    {
-        var share = MakeShare("myshare", "/sharepath");
-        _sharingMock.Setup(s => s.GetShareForIp("myshare", "192.168.1.5")).Returns(share);
-        _fileServiceMock.Setup(f => f.GetFullPath("/sharepath", "subdir")).Returns("/sharepath/subdir");
-        _fileServiceMock.Setup(f => f.PathExists("/sharepath/subdir", out It.Ref<bool>.IsAny))
-            .Returns((string _, out bool isDir) => { isDir = true; return true; });
-        var controller = CreateController();
-
-        var result = controller.CheckExists("myshare", "subdir") as OkObjectResult;
-
-        Assert.NotNull(result);
-        var body = result!.Value!;
-        var isDirectory = (bool)body.GetType().GetProperty("is_directory")!.GetValue(body)!;
-        Assert.True(isDirectory);
     }
 
     // --- DiscoverAccessibleShares (additional) ---

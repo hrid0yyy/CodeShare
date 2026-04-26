@@ -1,0 +1,125 @@
+<UserControl x:Class="CodeShare.Wpf.Views.SharesView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" 
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008" 
+             xmlns:local="clr-namespace:CodeShare.Wpf.Views"
+             xmlns:conv="clr-namespace:CodeShare.Wpf.Converters"
+             mc:Ignorable="d" 
+             d:DesignHeight="600" d:DesignWidth="800">
+    <UserControl.Resources>
+        <conv:ListToStringConverter x:Key="ListToStringConverter"/>
+    </UserControl.Resources>
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+        </Grid.RowDefinitions>
+
+        <!-- Modern Input Form -->
+        <Border Grid.Row="0" Background="{StaticResource CardBackground}" Padding="25" CornerRadius="12" Margin="0,0,0,30" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1">
+            <StackPanel>
+                <TextBlock Text="Share a Local Folder" FontWeight="SemiBold" FontSize="16" Margin="0,0,0,20"/>
+                
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="2*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
+
+                    <StackPanel Grid.Row="0" Grid.Column="0" Margin="0,0,15,15">
+                        <TextBlock Text="Alias" FontSize="11" Opacity="0.5" Margin="0,0,0,5"/>
+                        <TextBox x:Name="AliasBox" Tag="e.g. project-files"/>
+                    </StackPanel>
+
+                    <StackPanel Grid.Row="0" Grid.Column="1" Grid.ColumnSpan="2" Margin="0,0,0,15">
+                        <TextBlock Text="Folder Path" FontSize="11" Opacity="0.5" Margin="0,0,0,5"/>
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBox x:Name="PathBox" IsReadOnly="True" Cursor="Arrow"/>
+                            <Button Grid.Column="1" Content="Browse" Click="Browse_Click" Style="{StaticResource ModernButton}" Margin="10,0,0,0" Padding="15,4"/>
+                        </Grid>
+                    </StackPanel>
+
+                    <StackPanel Grid.Row="1" Grid.Column="0" Grid.ColumnSpan="3" Margin="0,0,0,15">
+                        <TextBlock Text="Allowed Users/IPs (comma-separated, * for everyone)" FontSize="11" Opacity="0.5" Margin="0,0,0,5"/>
+                        <TextBox x:Name="AllowedIpsBox" Text="*"/>
+                    </StackPanel>
+
+                    <StackPanel Grid.Row="2" Grid.ColumnSpan="2" Orientation="Horizontal" Margin="0,5,0,0">
+                        <CheckBox x:Name="UploadCheck" Content="Allow Uploads" Foreground="{StaticResource TextPrimary}" VerticalContentAlignment="Center" Margin="0,0,25,0"/>
+                        <CheckBox x:Name="DownloadCheck" Content="Allow Downloads" Foreground="{StaticResource TextPrimary}" VerticalContentAlignment="Center" IsChecked="True"/>
+                    </StackPanel>
+
+                    <Button Grid.Row="2" Grid.Column="2" Content="Create Virtual Share" Click="CreateShare_Click" Style="{StaticResource AccentButton}" Padding="20,8"/>
+                </Grid>
+            </StackPanel>
+        </Border>
+
+        <!-- Active Shares List -->
+        <Grid Grid.Row="1">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="*"/>
+            </Grid.RowDefinitions>
+            
+            <TextBlock Grid.Row="0" Text="Active Network Shares" FontSize="14" FontWeight="SemiBold" Opacity="0.5" Margin="0,0,0,15"/>
+            
+            <ListBox Grid.Row="1" ItemsSource="{Binding Shares}" Background="Transparent" BorderThickness="0" HorizontalContentAlignment="Stretch">
+                <ListBox.ItemContainerStyle>
+                    <Style TargetType="ListBoxItem">
+                        <Setter Property="Template">
+                            <Setter.Value>
+                                <ControlTemplate TargetType="ListBoxItem">
+                                    <ContentPresenter />
+                                </ControlTemplate>
+                            </Setter.Value>
+                        </Setter>
+                    </Style>
+                </ListBox.ItemContainerStyle>
+                <ListBox.ItemTemplate>
+                    <DataTemplate>
+                        <Border Background="{StaticResource CardBackground}" Margin="0,0,0,10" Padding="15,12" CornerRadius="8" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                
+                                <Border Background="{StaticResource SidebarBackground}" Width="40" Height="40" CornerRadius="6" Margin="0,0,15,0">
+                                    <TextBlock Text="&#xE8B7;" FontFamily="Segoe MDL2 Assets" VerticalAlignment="Center" HorizontalAlignment="Center" FontSize="18" Foreground="{StaticResource AccentBrush}"/>
+                                </Border>
+
+                                <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Text="{Binding Alias}" FontWeight="Bold" FontSize="15"/>
+                                        <Border Background="#404040" Margin="10,0,0,0" Padding="6,1" CornerRadius="4" VerticalAlignment="Center">
+                                            <TextBlock Text="Read/Write" FontSize="9" Opacity="0.8"/>
+                                        </Border>
+                                    </StackPanel>
+                                    <TextBlock Text="{Binding LocalPath}" FontSize="12" Opacity="0.5" Margin="0,2,0,0"/>
+                                    <StackPanel Orientation="Horizontal" Margin="0,4,0,0">
+                                        <TextBlock Text="Allowed: " FontSize="10" Opacity="0.4"/>
+                                        <TextBlock Text="{Binding AllowedIps, Converter={StaticResource ListToStringConverter}}" FontSize="10" Opacity="0.6"/>
+                                    </StackPanel>
+                                </StackPanel>
+
+                                <Button Grid.Column="2" Content="Stop Sharing" Click="RemoveShare_Click" Style="{StaticResource ModernButton}" Foreground="#FF6B6B" BorderBrush="#30FF6B6B" VerticalAlignment="Center"/>
+                            </Grid>
+                        </Border>
+                    </DataTemplate>
+                </ListBox.ItemTemplate>
+            </ListBox>
+        </Grid>
+    </Grid>
+</UserControl>

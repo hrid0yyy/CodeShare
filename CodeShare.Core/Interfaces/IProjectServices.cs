@@ -38,6 +38,5 @@ public interface IPeerService
     Task<string?> ResolveTeammateIpAsync(string teammateName);
     Task<string> SendFileAsync(string localFilePath, string teammateName, string shareAlias = "default", string remoteSubPath = "");
     Task<string> ListTeammateSharesAsync(string teammateName);
-    Task<string> ListTeammateFilesAsync(string teammateName, string shareAlias, string remoteSubPath = "");
     Task<string> DownloadFileAsync(string teammateName, string shareAlias, string remoteSubPath, string localDestinationDirectory);
 }

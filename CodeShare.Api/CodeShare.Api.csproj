@@ -16,7 +16,7 @@
   <ItemGroup>
     <ProjectReference Include="..\CodeShare.Core\CodeShare.Core.csproj" />
     <ProjectReference Include="..\CodeShare.Mcp\CodeShare.Mcp.csproj" />
-    <ProjectReference Include="..\CodeShare.Hosting\CodeShare.Hosting.csproj" />
+    <ProjectReference Include="..\CodeShare.Server\CodeShare.Server.csproj" />
   </ItemGroup>
 
 </Project>

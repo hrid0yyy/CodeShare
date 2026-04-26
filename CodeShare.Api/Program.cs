@@ -4,7 +4,7 @@ using CodeShare.Interfaces;
 using CodeShare.Services;
 using CodeShare.Infrastructure;
 using CodeShare.Mcp;
-using CodeShare.Hosting;
+using CodeShare.Server;
 
 namespace CodeShare
 {

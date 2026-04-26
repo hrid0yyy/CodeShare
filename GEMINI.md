@@ -6,11 +6,11 @@ This document provides technical context and instructions for AI agents (MCP Cli
 CodeShare is a peer-to-peer collaboration hub. Its primary goal is to bypass cloud storage for local developer teamwork. It uses **mDNS** for "Zero Config" discovery and **Virtual Aliases** to map local paths to network-accessible names.
 
 ## 🏗️ Architectural Map
-- **CodeShare.Hosting**: Contains the single source of truth for service registrations. Use `AddCodeShareCore` and `AddCodeShareDiscovery` to initialize any new host (WPF, CLI, etc.).
+- **CodeShare.Server**: The unified node engine. Contains the single source of truth for service registrations and the HTTP API (Kestrel). Use `AddCodeShareCore`, `AddCodeShareDiscovery`, and `AddCodeShareControllers` to initialize any host.
 - **Security Model**: 
     - **IP-Based**: Filtering happens at the `SharingService` level.
-    - **Token-Based**: Optional Bearer token middleware for HTTP endpoints.
-    - **Permission Flags**: `AllowUpload` and `AllowDownload` must be explicitly checked in controllers.
+    - **User-Based**: The WPF and CLI can resolve teammate names to IPs for restricted sharing.
+    - **Token-Based**: Optional Bearer token middleware in `CodeShare.Server`.
 - **Persistence**: Shared folders and permissions are stored in `%USERPROFILE%\Documents\CodeShare\settings\shares.json`.
 
 ## 🛠️ MCP Tool Workflows for Agents
@@ -21,25 +21,27 @@ When asked to "Send a file to X":
 2. Call `ListTeammateShares(X)` to see where they want files.
 3. Use `SendFile` with the absolute path of your local file and the teammate's alias.
 
-### 2. Discovering and Downloading Work
-When asked to "Check what X is working on" or "Get a file from X":
+### 2. Discovering Work
+When asked to "Check what X is working on":
 1. Call `ListTeammateShares(X)`.
-2. Call `ListTeammateFiles(X, alias)` to browse their directory tree remotely.
-3. Call `DownloadFile(X, alias, remoteFilePath, localDir)` to pull the file to your machine.
+2. Use `DownloadFile(X, alias, remoteFilePath, localDir)` to pull specific files.
+*(Note: Recursive tree browsing has been removed for security; agents must request specific files or have them shared directly.)*
 
 ### 3. Creating a Share
 When asked to "Share my project with X":
-1. Resolve X's IP using `ListTeammates`.
-2. Ask the user for the type of access (Upload, Download, or Both).
-3. Call `CreateShare(localPath, alias, "X_username", allowUpload, allowDownload)`.
+1. Ask the user for the type of access (Upload, Download, or Both).
+2. Call `CreateShare(localPath, alias, "X_username", allowUpload, allowDownload)`.
    - **Important**: Defaults are `false`. You must explicitly set them to `true` based on user intent.
 
 ## ⚠️ Critical Constraints
-- **Console Output**: In `mcp` or `both` mode, the application **must not** write to `stdout` except for MCP protocol messages. All application logging is redirected to the file system via Serilog.
-- **Path Normalization**: Always use `IFileService.NormalizeRelativePath` before performing file operations to prevent path traversal vulnerabilities.
-- **Standard Protocol**: The server binds to `127.0.0.1:8000` by default.
+- **Console Output**: In `mcp` or `both` mode, the CLI **must not** write to `stdout` except for MCP protocol messages. All application logging is redirected to the file system via Serilog.
+- **Path Normalization**: Always use `IFileService.NormalizeRelativePath` before performing file operations.
+- **Standard Protocol**: The node engine binds to port `8000` by default.
 
 ## 🧪 Development Workflow
 - **Building**: Use `dotnet build`.
-- **Publishing**: Use `dotnet publish -c Release -r win-x64 --self-contained true -o ./publish /p:PublishSingleFile=true /p:IncludeNativeLibrariesForSelfExtract=true`.
-- **Adding Features**: Add service interfaces to `CodeShare.Core`, implementations to `CodeShare.Core.Services`, and register them in `CodeShare.Hosting`.
+- **Project Structure**:
+    - `CodeShare.Core`: Reusable business logic.
+    - `CodeShare.Server`: Unified engine & API (Shared by WPF and CLI).
+    - `CodeShare.Wpf`: Desktop UI.
+    - `CodeShare.Api`: CLI/MCP headless host.

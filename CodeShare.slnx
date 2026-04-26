@@ -1,7 +1,8 @@
 <Solution>
   <Project Path="CodeShare.Api/CodeShare.Api.csproj" />
   <Project Path="CodeShare.Core/CodeShare.Core.csproj" />
-  <Project Path="CodeShare.Hosting/CodeShare.Hosting.csproj" />
+  <Project Path="CodeShare.Server/CodeShare.Server.csproj" />
   <Project Path="CodeShare.Mcp/CodeShare.Mcp.csproj" />
   <Project Path="CodeShare.Tests/CodeShare.Tests.csproj" />
+  <Project Path="CodeShare.Wpf/CodeShare.Wpf.csproj" />
 </Solution>

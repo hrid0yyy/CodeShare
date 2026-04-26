@@ -1,4 +1,4 @@
-namespace CodeShare.Hosting
+namespace CodeShare.Server
 {
     public record StartupOptions
     {

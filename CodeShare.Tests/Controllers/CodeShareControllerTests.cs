@@ -1,5 +1,5 @@
 using System.Net;
-using CodeShare.Controllers;
+using CodeShare.Server.Controllers;
 using CodeShare.Interfaces;
 using CodeShare.Models;
 using CodeShare.Models.DTOs;
@@ -164,119 +164,6 @@ public class CodeShareControllerTests
         var list = result!.Value as List<TeammateDto>;
         Assert.NotNull(list);
         Assert.Empty(list);
-    }
-
-    // --- Exists ---
-
-    [Fact]
-    public void Exists_WithValidPath_ReturnsOkWithResult()
-    {
-        SetupDefaultShare();
-        _fileServiceMock.Setup(f => f.NormalizeRelativePath("src")).Returns("src");
-        _fileServiceMock.Setup(f => f.GetFullPath("/root", "src")).Returns("/root/src");
-        _fileServiceMock.Setup(f => f.PathExists("/root/src", out It.Ref<bool>.IsAny))
-            .Returns((string _, out bool isDir) => { isDir = true; return true; });
-        var controller = CreateController();
-
-        var result = controller.Exists("src") as OkObjectResult;
-
-        Assert.NotNull(result);
-        var body = result!.Value!;
-        var exists = (bool)body.GetType().GetProperty("exists")!.GetValue(body)!;
-        Assert.True(exists);
-    }
-
-    [Fact]
-    public void Exists_WhenPathDoesNotExist_ReturnsOkWithFalse()
-    {
-        SetupDefaultShare();
-        _fileServiceMock.Setup(f => f.NormalizeRelativePath("gone.txt")).Returns("gone.txt");
-        _fileServiceMock.Setup(f => f.GetFullPath("/root", "gone.txt")).Returns("/root/gone.txt");
-        _fileServiceMock.Setup(f => f.PathExists("/root/gone.txt", out It.Ref<bool>.IsAny))
-            .Returns((string _, out bool isDir) => { isDir = false; return false; });
-        var controller = CreateController();
-
-        var result = controller.Exists("gone.txt") as OkObjectResult;
-
-        Assert.NotNull(result);
-        var body = result!.Value!;
-        var exists = (bool)body.GetType().GetProperty("exists")!.GetValue(body)!;
-        Assert.False(exists);
-    }
-
-    [Fact]
-    public void Exists_WithInvalidPath_ReturnsBadRequest()
-    {
-        SetupDefaultShare();
-        _fileServiceMock.Setup(f => f.NormalizeRelativePath("../evil")).Returns((string?)null);
-        var controller = CreateController();
-
-        var result = controller.Exists("../evil");
-
-        Assert.IsType<BadRequestObjectResult>(result);
-    }
-
-    [Fact]
-    public void Exists_WithNullPath_ReturnsOk()
-    {
-        SetupDefaultShare();
-        _fileServiceMock.Setup(f => f.NormalizeRelativePath(null)).Returns("");
-        _fileServiceMock.Setup(f => f.GetFullPath("/root", "")).Returns("/root");
-        _fileServiceMock.Setup(f => f.PathExists("/root", out It.Ref<bool>.IsAny))
-            .Returns((string _, out bool isDir) => { isDir = true; return true; });
-        var controller = CreateController();
-
-        var result = controller.Exists(null) as OkObjectResult;
-
-        Assert.NotNull(result);
-    }
-
-    // --- Tree ---
-
-    [Fact]
-    public void Tree_WithValidDirectory_ReturnsOkWithNode()
-    {
-        var node = new TreeNode("CodeShare", "/", true, new List<TreeNode>());
-        var tmpDir = Path.GetTempPath();
-        SetupDefaultShare();
-        _sharingServiceMock.Setup(s => s.GetShareForIp("default", It.IsAny<string>()))
-            .Returns(new ShareEntry { Alias = "default", LocalPath = tmpDir, AllowedIps = new List<string> { "*" }, AllowDownload = true });
-
-        _fileServiceMock.Setup(f => f.NormalizeRelativePath(null)).Returns("");
-        _fileServiceMock.Setup(f => f.GetFullPath(tmpDir, "")).Returns(tmpDir);
-        _fileServiceMock.Setup(f => f.BuildTree(tmpDir, "", "CodeShare", "/")).Returns(node);
-        
-        var controller = CreateController();
-        var result = controller.Tree(null) as OkObjectResult;
-
-        Assert.NotNull(result);
-        Assert.Equal(node, result!.Value);
-    }
-
-    [Fact]
-    public void Tree_WithInvalidPath_ReturnsBadRequest()
-    {
-        SetupDefaultShare();
-        _fileServiceMock.Setup(f => f.NormalizeRelativePath("../bad")).Returns((string?)null);
-        var controller = CreateController();
-
-        var result = controller.Tree("../bad");
-
-        Assert.IsType<BadRequestObjectResult>(result);
-    }
-
-    [Fact]
-    public void Tree_WithNonExistingDirectory_ReturnsNotFound()
-    {
-        var nonExisting = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString());
-        SetupDefaultShare();
-        _fileServiceMock.Setup(f => f.NormalizeRelativePath("missing")).Returns("missing");
-        _fileServiceMock.Setup(f => f.GetFullPath("/root", "missing")).Returns(nonExisting);
-        var controller = CreateController();
-
-        var result = controller.Tree("missing");
-
-        Assert.IsType<NotFoundObjectResult>(result);
     }
 
     // --- Upload ---
