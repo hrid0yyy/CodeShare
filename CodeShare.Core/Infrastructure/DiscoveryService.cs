@@ -1,5 +1,7 @@
 using CodeShare.Interfaces;
 using Makaretu.Dns;
+using System.Net.NetworkInformation;
+using System.Net.Sockets;
 
 namespace CodeShare.Infrastructure;
 
@@ -26,7 +28,15 @@ public class DiscoveryService : IDiscoveryService
     {
         StopAdvertising();
 
-        _mdns = new MulticastService();
+        _mdns = new MulticastService(filter: nics => nics
+            .Where(nic => nic.OperationalStatus == OperationalStatus.Up)
+            .Where(nic => nic.NetworkInterfaceType != NetworkInterfaceType.Loopback)
+            .Where(nic => !nic.Description.Contains("Virtual", StringComparison.OrdinalIgnoreCase))
+            .Where(nic => !nic.Description.Contains("Pseudo", StringComparison.OrdinalIgnoreCase))
+            .Where(nic => !nic.Description.Contains("WSL", StringComparison.OrdinalIgnoreCase))
+            .Where(nic => !nic.Description.Contains("vEthernet", StringComparison.OrdinalIgnoreCase))
+        );
+
         _discovery = new ServiceDiscovery(_mdns);
 
         _service = new ServiceProfile(

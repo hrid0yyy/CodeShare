@@ -5,6 +5,8 @@ using CodeShare.Server;
 using Microsoft.Extensions.Configuration;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Builder;
+using Serilog;
+using System.IO;
 
 namespace CodeShare.Wpf;
 
@@ -14,7 +16,10 @@ public partial class App : Application
 
     public App()
     {
+        ConfigureLogging();
+
         _host = Host.CreateDefaultBuilder()
+            .UseSerilog()
             .ConfigureWebHostDefaults(webBuilder =>
             {
                 webBuilder.UseUrls("http://0.0.0.0:8000");
@@ -44,22 +49,51 @@ public partial class App : Application
             .Build();
     }
 
+    private void ConfigureLogging()
+    {
+        var documentsPath = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
+        var logDirectory = Path.Combine(documentsPath, "CodeShare", "logs");
+        Directory.CreateDirectory(logDirectory);
+        var logPath = Path.Combine(logDirectory, "codeshare.log");
+
+        Log.Logger = new LoggerConfiguration()
+            .MinimumLevel.Debug()
+            .WriteTo.File(logPath,
+                rollingInterval: RollingInterval.Day,
+                shared: true,
+                retainedFileCountLimit: 7)
+            .CreateLogger();
+
+        Log.Information("WPF Application starting...");
+    }
+
     protected override async void OnStartup(StartupEventArgs e)
     {
-        await _host.StartAsync();
+        try
+        {
+            await _host.StartAsync();
 
-        var mainWindow = _host.Services.GetRequiredService<MainWindow>();
-        mainWindow.Show();
+            var mainWindow = _host.Services.GetRequiredService<MainWindow>();
+            mainWindow.Show();
 
-        base.OnStartup(e);
+            base.OnStartup(e);
+        }
+        catch (Exception ex)
+        {
+            Log.Fatal(ex, "Host failed to start");
+            MessageBox.Show($"Failed to start: {ex.Message}", "Error", MessageBoxButton.OK, MessageBoxImage.Error);
+            Shutdown();
+        }
     }
 
     protected override async void OnExit(ExitEventArgs e)
     {
+        Log.Information("WPF Application exiting...");
         using (_host)
         {
             await _host.StopAsync();
         }
+        Log.CloseAndFlush();
 
         base.OnExit(e);
     }
