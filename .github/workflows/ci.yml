@@ -10,7 +10,7 @@ permissions:
   contents: read
 
 jobs:
-  test:
+  build-and-test:
     name: Build & Test
     runs-on: ubuntu-latest
 
@@ -24,10 +24,10 @@ jobs:
           dotnet-version: "8.0.x"
 
       - name: Restore dependencies
-        run: dotnet restore CodeShare.Tests/CodeShare.Tests.csproj
+        run: dotnet restore
 
       - name: Build
-        run: dotnet build CodeShare.Tests/CodeShare.Tests.csproj --no-restore --configuration Release
+        run: dotnet build --no-restore --configuration Release
 
       - name: Run tests
-        run: dotnet test CodeShare.Tests/CodeShare.Tests.csproj --no-build --configuration Release --verbosity normal
+        run: dotnet test --no-build --configuration Release --verbosity normal

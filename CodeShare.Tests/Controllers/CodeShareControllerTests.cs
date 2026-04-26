@@ -1,6 +1,7 @@
 using System.Net;
 using CodeShare.Controllers;
 using CodeShare.Interfaces;
+using CodeShare.Models;
 using CodeShare.Models.DTOs;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
@@ -15,6 +16,7 @@ public class CodeShareControllerTests
     private readonly Mock<ISettingsService> _settingsMock = new();
     private readonly Mock<IFileService> _fileServiceMock = new();
     private readonly Mock<IPeerService> _peerServiceMock = new();
+    private readonly Mock<ISharingService> _sharingServiceMock = new();
 
     private CodeShareController CreateController()
     {
@@ -22,7 +24,8 @@ public class CodeShareControllerTests
             _loggerMock.Object,
             _settingsMock.Object,
             _fileServiceMock.Object,
-            _peerServiceMock.Object);
+            _peerServiceMock.Object,
+            _sharingServiceMock.Object);
 
         controller.ControllerContext = new ControllerContext
         {
@@ -33,6 +36,19 @@ public class CodeShareControllerTests
         };
 
         return controller;
+    }
+
+    private void SetupDefaultShare(bool allowUpload = true, bool allowDownload = true)
+    {
+        var share = new ShareEntry
+        {
+            Alias = "default",
+            LocalPath = "/root",
+            AllowedIps = new List<string> { "*" },
+            AllowUpload = allowUpload,
+            AllowDownload = allowDownload
+        };
+        _sharingServiceMock.Setup(s => s.GetShareForIp("default", It.IsAny<string>())).Returns(share);
     }
 
     // --- Health ---
@@ -155,8 +171,8 @@ public class CodeShareControllerTests
     [Fact]
     public void Exists_WithValidPath_ReturnsOkWithResult()
     {
+        SetupDefaultShare();
         _fileServiceMock.Setup(f => f.NormalizeRelativePath("src")).Returns("src");
-        _fileServiceMock.Setup(f => f.GetDefaultRoot()).Returns("/root");
         _fileServiceMock.Setup(f => f.GetFullPath("/root", "src")).Returns("/root/src");
         _fileServiceMock.Setup(f => f.PathExists("/root/src", out It.Ref<bool>.IsAny))
             .Returns((string _, out bool isDir) => { isDir = true; return true; });
@@ -173,8 +189,8 @@ public class CodeShareControllerTests
     [Fact]
     public void Exists_WhenPathDoesNotExist_ReturnsOkWithFalse()
     {
+        SetupDefaultShare();
         _fileServiceMock.Setup(f => f.NormalizeRelativePath("gone.txt")).Returns("gone.txt");
-        _fileServiceMock.Setup(f => f.GetDefaultRoot()).Returns("/root");
         _fileServiceMock.Setup(f => f.GetFullPath("/root", "gone.txt")).Returns("/root/gone.txt");
         _fileServiceMock.Setup(f => f.PathExists("/root/gone.txt", out It.Ref<bool>.IsAny))
             .Returns((string _, out bool isDir) => { isDir = false; return false; });
@@ -191,6 +207,7 @@ public class CodeShareControllerTests
     [Fact]
     public void Exists_WithInvalidPath_ReturnsBadRequest()
     {
+        SetupDefaultShare();
         _fileServiceMock.Setup(f => f.NormalizeRelativePath("../evil")).Returns((string?)null);
         var controller = CreateController();
 
@@ -202,8 +219,8 @@ public class CodeShareControllerTests
     [Fact]
     public void Exists_WithNullPath_ReturnsOk()
     {
+        SetupDefaultShare();
         _fileServiceMock.Setup(f => f.NormalizeRelativePath(null)).Returns("");
-        _fileServiceMock.Setup(f => f.GetDefaultRoot()).Returns("/root");
         _fileServiceMock.Setup(f => f.GetFullPath("/root", "")).Returns("/root");
         _fileServiceMock.Setup(f => f.PathExists("/root", out It.Ref<bool>.IsAny))
             .Returns((string _, out bool isDir) => { isDir = true; return true; });
@@ -220,20 +237,16 @@ public class CodeShareControllerTests
     public void Tree_WithValidDirectory_ReturnsOkWithNode()
     {
         var node = new TreeNode("CodeShare", "/", true, new List<TreeNode>());
-        _fileServiceMock.Setup(f => f.NormalizeRelativePath(null)).Returns("");
-        _fileServiceMock.Setup(f => f.GetDefaultRoot()).Returns("/root");
-        _fileServiceMock.Setup(f => f.GetFullPath("/root", "")).Returns("/root");
-        _fileServiceMock.Setup(f => f.BuildTree("/root", "", "CodeShare", "/")).Returns(node);
-        var controller = CreateController();
-
-        // The controller checks Directory.Exists, so we need the path to exist.
-        // Use temp dir trick: point root to a real existing path.
         var tmpDir = Path.GetTempPath();
+        SetupDefaultShare();
+        _sharingServiceMock.Setup(s => s.GetShareForIp("default", It.IsAny<string>()))
+            .Returns(new ShareEntry { Alias = "default", LocalPath = tmpDir, AllowedIps = new List<string> { "*" }, AllowDownload = true });
+
         _fileServiceMock.Setup(f => f.NormalizeRelativePath(null)).Returns("");
-        _fileServiceMock.Setup(f => f.GetDefaultRoot()).Returns(tmpDir);
         _fileServiceMock.Setup(f => f.GetFullPath(tmpDir, "")).Returns(tmpDir);
         _fileServiceMock.Setup(f => f.BuildTree(tmpDir, "", "CodeShare", "/")).Returns(node);
-
+        
+        var controller = CreateController();
         var result = controller.Tree(null) as OkObjectResult;
 
         Assert.NotNull(result);
@@ -243,6 +256,7 @@ public class CodeShareControllerTests
     [Fact]
     public void Tree_WithInvalidPath_ReturnsBadRequest()
     {
+        SetupDefaultShare();
         _fileServiceMock.Setup(f => f.NormalizeRelativePath("../bad")).Returns((string?)null);
         var controller = CreateController();
 
@@ -255,8 +269,8 @@ public class CodeShareControllerTests
     public void Tree_WithNonExistingDirectory_ReturnsNotFound()
     {
         var nonExisting = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString());
+        SetupDefaultShare();
         _fileServiceMock.Setup(f => f.NormalizeRelativePath("missing")).Returns("missing");
-        _fileServiceMock.Setup(f => f.GetDefaultRoot()).Returns("/root");
         _fileServiceMock.Setup(f => f.GetFullPath("/root", "missing")).Returns(nonExisting);
         var controller = CreateController();
 
@@ -270,6 +284,7 @@ public class CodeShareControllerTests
     [Fact]
     public async Task Upload_WithNoFile_ReturnsBadRequest()
     {
+        SetupDefaultShare();
         var controller = CreateController();
         var request = new UploadRequest { File = null };
 
@@ -282,6 +297,7 @@ public class CodeShareControllerTests
     [Fact]
     public async Task Upload_WithInvalidPath_ReturnsBadRequest()
     {
+        SetupDefaultShare();
         var fileMock = new Mock<IFormFile>();
         fileMock.Setup(f => f.Length).Returns(10);
         _fileServiceMock.Setup(f => f.NormalizeRelativePath("../evil")).Returns((string?)null);
@@ -301,13 +317,16 @@ public class CodeShareControllerTests
         Directory.CreateDirectory(tmpRoot);
         try
         {
+            SetupDefaultShare();
+            _sharingServiceMock.Setup(s => s.GetShareForIp("default", It.IsAny<string>()))
+                .Returns(new ShareEntry { Alias = "default", LocalPath = tmpRoot, AllowedIps = new List<string> { "*" }, AllowUpload = true });
+
             var fileMock = new Mock<IFormFile>();
             fileMock.Setup(f => f.Length).Returns(5);
             fileMock.Setup(f => f.FileName).Returns("test.txt");
             fileMock.Setup(f => f.CopyToAsync(It.IsAny<Stream>(), default)).Returns(Task.CompletedTask);
 
             _fileServiceMock.Setup(f => f.NormalizeRelativePath("")).Returns("");
-            _fileServiceMock.Setup(f => f.GetDefaultRoot()).Returns(tmpRoot);
             _fileServiceMock.Setup(f => f.GetFullPath(tmpRoot, "")).Returns(tmpRoot);
             _fileServiceMock.Setup(f => f.SaveFileAsync(tmpRoot, fileMock.Object))
                 .ReturnsAsync(Path.Combine(tmpRoot, "test.txt"));
@@ -333,6 +352,7 @@ public class CodeShareControllerTests
     [Fact]
     public async Task Upload_WithZeroLengthFile_ReturnsBadRequest()
     {
+        SetupDefaultShare();
         var fileMock = new Mock<IFormFile>();
         fileMock.Setup(f => f.Length).Returns(0);
         var controller = CreateController();
@@ -342,5 +362,34 @@ public class CodeShareControllerTests
 
         Assert.NotNull(result);
         Assert.Equal(400, result!.StatusCode);
+    }
+
+    [Fact]
+    public async Task Upload_WhenShareAccessDenied_ReturnsNotFound()
+    {
+        _sharingServiceMock.Setup(s => s.GetShareForIp("default", It.IsAny<string>())).Returns((ShareEntry?)null);
+        var fileMock = new Mock<IFormFile>();
+        fileMock.Setup(f => f.Length).Returns(10);
+        var controller = CreateController();
+        var request = new UploadRequest { File = fileMock.Object, Path = "" };
+
+        var result = await controller.Upload(request);
+
+        Assert.IsType<NotFoundObjectResult>(result);
+    }
+
+    [Fact]
+    public async Task Upload_WhenUploadPermissionDisabled_Returns403()
+    {
+        SetupDefaultShare(allowUpload: false);
+        var fileMock = new Mock<IFormFile>();
+        fileMock.Setup(f => f.Length).Returns(10);
+        var controller = CreateController();
+        var request = new UploadRequest { File = fileMock.Object, Path = "" };
+
+        var result = await controller.Upload(request) as ObjectResult;
+
+        Assert.NotNull(result);
+        Assert.Equal(403, result!.StatusCode);
     }
 }

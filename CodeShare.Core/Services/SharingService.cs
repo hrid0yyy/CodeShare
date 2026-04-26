@@ -29,7 +29,9 @@ public class SharingService : ISharingService
         {
             Alias = "default",
             LocalPath = _defaultPath,
-            AllowedIps = new List<string> { "*" }
+            AllowedIps = new List<string> { "*" },
+            AllowUpload = true,
+            AllowDownload = true
         };
     }
 

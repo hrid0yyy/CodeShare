@@ -46,8 +46,14 @@ public class SharesController : ControllerBase
         
         if (share == null)
         {
-            _logger.LogWarning("Access denied for IP {IP} to share {Alias}", remoteIp, alias);
+            _logger.LogWarning("AUDIT: Tree Access DENIED from {IP} to share {Alias}. Reason: Share not found or IP not allowed.", remoteIp, alias);
             return NotFound(new { message = "Share not found or access denied." });
+        }
+
+        if (!share.AllowDownload)
+        {
+            _logger.LogWarning("AUDIT: Tree Access DENIED from {IP} to share {Alias}. Reason: Download permission disabled.", remoteIp, alias);
+            return StatusCode(StatusCodes.Status403Forbidden, new { message = "Browsing disabled for this share." });
         }
 
         var fullPath = _fileService.GetFullPath(share.LocalPath, path);
@@ -65,13 +71,13 @@ public class SharesController : ControllerBase
 
         if (share == null)
         {
-            _logger.LogWarning("Access denied for IP {IP} to share {Alias}", remoteIp, alias);
+            _logger.LogWarning("AUDIT: Upload Access DENIED from {IP} to share {Alias}. Reason: Share not found or IP not allowed.", remoteIp, alias);
             return NotFound(new { message = "Share not found or access denied." });
         }
 
         if (!share.AllowUpload)
         {
-            _logger.LogWarning("Upload blocked for IP {IP} to share {Alias}: Upload permission disabled.", remoteIp, alias);
+            _logger.LogWarning("AUDIT: Upload Access DENIED from {IP} to share {Alias}. Reason: Upload permission disabled.", remoteIp, alias);
             return StatusCode(StatusCodes.Status403Forbidden, new { message = "Upload permission disabled for this share." });
         }
 
@@ -81,8 +87,8 @@ public class SharesController : ControllerBase
         var fullFilePath = await _fileService.SaveFileAsync(targetDir, request.File);
         
         var senderName = Request.Headers["X-Sender-Name"].ToString() ?? "Unknown";
-        _logger.LogInformation("Receiving file {FileName} from {SenderName} ({IP}) to share {Alias}", 
-            request.File.FileName, senderName, remoteIp, alias);
+        _logger.LogInformation("AUDIT: Upload SUCCESS from {SenderName} ({IP}) to share {Alias}. File: {FileName}", 
+            senderName, remoteIp, alias, request.File.FileName);
 
         var relativeSavedPath = Path.GetRelativePath(share.LocalPath, fullFilePath).Replace('\\', '/');
         return Ok(new { status = "success", path = $"/{alias}/{relativeSavedPath}" });
@@ -110,13 +116,13 @@ public class SharesController : ControllerBase
 
         if (share == null)
         {
-            _logger.LogWarning("Download denied for IP {IP} from share {Alias}", remoteIp, alias);
+            _logger.LogWarning("AUDIT: Download Access DENIED from {IP} to share {Alias}. Reason: Share not found or IP not allowed.", remoteIp, alias);
             return NotFound(new { message = "Share not found or access denied." });
         }
 
         if (!share.AllowDownload)
         {
-            _logger.LogWarning("Download blocked for IP {IP} from share {Alias}: Download permission disabled.", remoteIp, alias);
+            _logger.LogWarning("AUDIT: Download Access DENIED from {IP} to share {Alias}. Reason: Download permission disabled.", remoteIp, alias);
             return StatusCode(StatusCodes.Status403Forbidden, new { message = "Download permission disabled for this share." });
         }
 
@@ -126,9 +132,8 @@ public class SharesController : ControllerBase
             return NotFound(new { message = "File not found." });
         }
 
-        _logger.LogInformation("Serving file {Path} from share {Alias} to {IP}", path, alias, remoteIp);
+        _logger.LogInformation("AUDIT: Download SUCCESS from {IP} from share {Alias}. Path: {Path}", remoteIp, alias, path);
         
-        // Return the file as a stream
         return PhysicalFile(fullPath, "application/octet-stream", Path.GetFileName(fullPath));
     }
 }

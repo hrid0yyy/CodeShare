@@ -4,6 +4,7 @@ using CodeShare.Interfaces;
 using CodeShare.Services;
 using CodeShare.Infrastructure;
 using CodeShare.Mcp;
+using CodeShare.Hosting;
 
 namespace CodeShare
 {
@@ -15,27 +16,24 @@ namespace CodeShare
 
             try
             {
-                var isMcp = args.Contains("mcp");
-                var username = args.FirstOrDefault(a => a != "mcp" && !a.StartsWith("-"));
+                var options = ParseOptions(args);
 
                 Log.Information("================================================================");
-                Log.Information("Application starting. Mode: {Mode}, Username: {Username}", 
-                    isMcp ? "MCP + Web" : "Web Only", username ?? "Default");
+                Log.Information("Application starting. Mode: {Mode}, Username: {Username}, URL: {Url}", 
+                    options.Mode, options.DeveloperName ?? "Default", options.FullBindUrl);
 
                 // Check for folder permissions
                 var fileService = new FileService();
                 CheckFolderPermissions(fileService.GetDefaultRoot());
 
-                if (isMcp)
+                if (options.Mode.Equals("mcp", StringComparison.OrdinalIgnoreCase))
                 {
-                    var webApp = CreateWebApplication(args, username, silenceConsole: true);
-                    _ = webApp.RunAsync();
-
-                    await RunMcpServer(args, webApp.Services);
+                    await RunMcpServer(args, options);
                     return;
                 }
 
-                var app = CreateWebApplication(args, username, silenceConsole: false);
+                bool includeMcp = options.Mode.Equals("both", StringComparison.OrdinalIgnoreCase);
+                var app = CreateWebApplication(args, options, includeMcp);
                 await app.RunAsync();
             }
             catch (Exception ex)
@@ -46,6 +44,45 @@ namespace CodeShare
             {
                 Log.CloseAndFlush();
             }
+        }
+
+        private static StartupOptions ParseOptions(string[] args)
+        {
+            var builder = new ConfigurationBuilder()
+                .SetBasePath(Directory.GetCurrentDirectory())
+                .AddJsonFile("appsettings.json", optional: true)
+                .AddEnvironmentVariables();
+
+            var switchMappings = new Dictionary<string, string>
+            {
+                { "--mode", "Startup:Mode" },
+                { "--user", "Startup:DeveloperName" },
+                { "--bind", "Startup:BindAddress" },
+                { "--port", "Startup:Port" }
+            };
+            builder.AddCommandLine(args, switchMappings);
+
+            var config = builder.Build();
+            var options = new StartupOptions();
+            config.GetSection(StartupOptions.ConfigSection).Bind(options);
+
+            // Legacy/Simple compatibility
+            if (args.Contains("both"))
+            {
+                options = options with { Mode = "both" };
+            }
+            else if (args.Contains("mcp"))
+            {
+                options = options with { Mode = "mcp" };
+            }
+            
+            var bareUsername = args.FirstOrDefault(a => a != "mcp" && a != "both" && !a.StartsWith("-"));
+            if (!string.IsNullOrEmpty(bareUsername) && string.IsNullOrEmpty(options.DeveloperName))
+            {
+                options = options with { DeveloperName = bareUsername };
+            }
+
+            return options;
         }
 
         private static void ConfigureLogging()
@@ -100,33 +137,39 @@ namespace CodeShare
             }
         }
 
-        private static WebApplication CreateWebApplication(string[] args, string? username, bool silenceConsole)
+        private static WebApplication CreateWebApplication(string[] args, StartupOptions options, bool includeMcp)
         {
             var builder = WebApplication.CreateBuilder(args);
             builder.Host.UseSerilog();
 
-            if (silenceConsole)
+            if (includeMcp)
             {
+                // Silence console to protect stdio for MCP
                 builder.Logging.ClearProviders();
             }
 
-            builder.WebHost.UseUrls("http://0.0.0.0:8000");
+            builder.WebHost.UseUrls(options.FullBindUrl);
 
-            if (!string.IsNullOrEmpty(username))
+            if (!string.IsNullOrEmpty(options.DeveloperName))
             {
-                builder.Configuration["DeveloperName"] = username;
+                builder.Configuration["DeveloperName"] = options.DeveloperName;
             }
 
-            // Register Services
-            builder.Services.AddSingleton<ISettingsService, SettingsService>();
-            builder.Services.AddSingleton<ISharingService, SharingService>();
-            builder.Services.AddSingleton<IFileService, FileService>();
-            builder.Services.AddSingleton<IPeerService, PeerService>();
+            // Register Services using shared Hosting project
+            builder.Services.AddCodeShareCore(builder.Configuration);
+            builder.Services.AddCodeShareDiscovery();
             
             builder.Services.AddControllers();
             builder.Services.AddEndpointsApiExplorer();
             builder.Services.AddSwaggerGen();
-            builder.Services.AddHostedService<DiscoveryService>();
+
+            if (includeMcp)
+            {
+                builder.Services
+                    .AddMcpServer()
+                    .WithStdioServerTransport()
+                    .WithToolsFromAssembly(typeof(McpTools).Assembly);
+            }
 
             var app = builder.Build();
 
@@ -137,22 +180,26 @@ namespace CodeShare
             }
 
             app.UseAuthorization();
+            app.UseMiddleware<BearerTokenMiddleware>();
             app.MapControllers();
 
             return app;
         }
 
-        private static async Task RunMcpServer(string[] args, IServiceProvider serviceProvider)
+        private static async Task RunMcpServer(string[] args, StartupOptions options)
         {
             var builder = Host.CreateApplicationBuilder(args);
             builder.Logging.ClearProviders();
             builder.Services.AddSerilog();
 
-            // Share the same service instances
-            builder.Services.AddSingleton(serviceProvider.GetRequiredService<ISettingsService>());
-            builder.Services.AddSingleton(serviceProvider.GetRequiredService<ISharingService>());
-            builder.Services.AddSingleton(serviceProvider.GetRequiredService<IFileService>());
-            builder.Services.AddSingleton(serviceProvider.GetRequiredService<IPeerService>());
+            if (!string.IsNullOrEmpty(options.DeveloperName))
+            {
+                builder.Configuration["DeveloperName"] = options.DeveloperName;
+            }
+
+            // Register Services using shared Hosting project
+            builder.Services.AddCodeShareCore(builder.Configuration);
+            builder.Services.AddCodeShareDiscovery();
 
             builder.Services
                 .AddMcpServer()

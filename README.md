@@ -5,19 +5,24 @@ CodeShare is a high-performance .NET 8 Web API and **MCP (Model Context Protocol
 ## 🚀 Key Features
 
 - **Automated Discovery**: Real-time mDNS advertising and scanning using Zeroconf.
-- **MCP Native**: Provides a rich set of tools for AI assistants (like Cline or Roo Code) to manage files and teammates.
-- **Secure Sharing**: Virtual aliases allow you to share specific local folders with granular permissions (Upload/Download). Access defaults to **private (false)** for maximum security.
-- **Persistence**: Your shared folder configurations and permissions are saved and reloaded automatically.
-- **Zero Configuration**: Discovery and routing are handled automatically via usernames.
+- **MCP Native**: Provides a rich set of tools for AI assistants (like Claude or Gemini) to manage files and teammates.
+- **Secure Sharing**: Virtual aliases allow you to share local folders with granular permissions. Access defaults to **private** for maximum security.
+- **Audit Logging**: All file interactions (uploads, downloads, browses) are recorded in an audit log.
+- **Multi-Mode Support**: Run as a Web API, an MCP Server, or both simultaneously.
+- **Zero Configuration**: Discovery and routing are handled automatically via usernames on your local LAN.
 
 ## 🛠️ Architecture
 
-The project follows clean architecture principles:
-- **Interfaces**: Decoupled service definitions for testability.
-- **Services**: Business logic for file operations, peer communication, and sharing rules.
-- **Infrastructure**: Low-level network discovery implementation.
-- **Controllers**: RESTful endpoints for manual or browser-based interactions.
-- **MCP Layer**: Dedicated tool definitions for LLM integration.
+The project is structured into modular components for maximum flexibility:
+- **`CodeShare.Core`**: Domain logic, interfaces, and infrastructure (mDNS).
+- **`CodeShare.Hosting`**: Centralized service registration and shared hosting logic.
+- **`CodeShare.Api`**: RESTful controllers and HTTP pipeline (Web Mode).
+- **`CodeShare.Mcp`**: Tool implementations for AI integration (MCP Mode).
+
+Detailed Documentation:
+- [API Endpoints Reference](docs/api-endpoints.md)
+- [MCP Tools Reference](docs/mcp-tools.md)
+- [Architecture Plan](docs/architecture-plan.md)
 
 ## 📦 Getting Started
 
@@ -26,8 +31,18 @@ The project follows clean architecture principles:
 2. No .NET runtime installation is required for the standalone version.
 
 ### Usage
-- **Normal Mode**: `CodeShare.exe YourName`
-- **MCP Mode**: `CodeShare.exe mcp YourName` (required for AI integration)
+Run the application using the following modes:
+- **Web Only**: `CodeShare.exe YourName` (Teammates can send you files).
+- **MCP Only**: `CodeShare.exe --mode mcp YourName` (AI integration only).
+- **Combined**: `CodeShare.exe --mode both YourName` (Recommended for full collaboration).
+
+### Command Line Flags
+| Flag | Description | Default |
+|------|-------------|---------|
+| `--mode` | `web`, `mcp`, or `both` | `web` |
+| `--user` | Your broadcasted developer name | N/A |
+| `--bind` | IP address to bind to | `127.0.0.1` |
+| `--port` | Port to listen on | `8000` |
 
 ### MCP Configuration
 Add this to your AI extension settings (e.g., `cline_mcp_settings.json`):
@@ -37,30 +52,13 @@ Add this to your AI extension settings (e.g., `cline_mcp_settings.json`):
   "mcpServers": {
     "codeshare": {
       "command": "C:/Path/To/CodeShare.exe",
-      "args": ["mcp", "YourName"]
+      "args": ["--mode", "both", "--user", "YourName"]
     }
   }
 }
 ```
 
-## 🛠️ MCP Tools
-
-| Tool | Description |
-|------|-------------|
-| `ListTeammates` | See who is online on your local network. |
-| `ListTeammateShares` | Discover what folders a teammate has shared with you. |
-| `ListTeammateFiles` | Browse the contents of a teammate's shared folder. |
-| `DownloadFile` | Download a file from a teammate's shared folder. |
-| `SendFile` | Send a local file to a teammate's dropzone or specific share. |
-| `CreateShare` | Share a local folder with an alias and access controls. |
-| `ListShares` | View your own active shares. |
-
-## 📂 Project Structure
-```text
-├── Controllers/    # Web API Endpoints
-├── Interfaces/     # Service abstractions
-├── Services/       # Business Logic (File, Peer, Sharing)
-├── Infrastructure/ # mDNS Discovery
-├── Models/         # Data DTOs and Entities
-└── Mcp/            # MCP Tool Implementations
-```
+## 🔐 Security & Persistence
+- **Logs**: Located at `%USERPROFILE%/Documents/CodeShare/logs/codeshare.log`.
+- **Settings**: Your shares are saved at `%USERPROFILE%/Documents/CodeShare/settings/shares.json`.
+- **Default Share**: The `default` share points to `%USERPROFILE%/Documents/CodeShare` and is active by default with upload/download permissions for your local network.
