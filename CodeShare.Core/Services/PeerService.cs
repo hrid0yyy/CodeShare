@@ -97,27 +97,45 @@ public class PeerService : IPeerService
         }
     }
 
-    public async Task<string> ListTeammateSharesAsync(string teammateName)
+    public async Task<List<ShareDiscoveryDto>> ListTeammateSharesAsync(string teammateName)
     {
         var ip = await ResolveTeammateIpAsync(teammateName);
-        if (ip == null) return $"Error: Could not find teammate '{teammateName}'.";
+        if (ip == null) return new List<ShareDiscoveryDto>();
 
         try
         {
             var response = await HttpClient.GetAsync($"http://{ip}:8000/api/shares/discover");
-            if (!response.IsSuccessStatusCode) return $"Error: Teammate returned {response.StatusCode}";
+            if (!response.IsSuccessStatusCode) return new List<ShareDiscoveryDto>();
 
             var json = await response.Content.ReadAsStringAsync();
             var shares = JsonSerializer.Deserialize<List<ShareDiscoveryDto>>(json, new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
             
-            if (shares == null || shares.Count == 0) return $"{teammateName} has not shared any folders with you.";
-
-            var lines = shares.Select(s => $"- {s.Alias}");
-            return $"Folders shared by {teammateName} with you:\n" + string.Join("\n", lines);
+            return shares ?? new List<ShareDiscoveryDto>();
         }
         catch (Exception ex)
         {
-            return $"Error: {ex.Message}";
+            _logger.LogError(ex, "Failed to list shares for {Teammate}", teammateName);
+            return new List<ShareDiscoveryDto>();
+        }
+    }
+
+    public async Task<TreeNode?> GetTeammateShareTreeAsync(string teammateName, string shareAlias)
+    {
+        var ip = await ResolveTeammateIpAsync(teammateName);
+        if (ip == null) return null;
+
+        try
+        {
+            var response = await HttpClient.GetAsync($"http://{ip}:8000/api/shares/tree/{shareAlias}");
+            if (!response.IsSuccessStatusCode) return null;
+
+            var json = await response.Content.ReadAsStringAsync();
+            return JsonSerializer.Deserialize<TreeNode>(json, new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Failed to get tree for {Teammate}/{Share}", teammateName, shareAlias);
+            return null;
         }
     }
 
@@ -157,10 +175,5 @@ public class PeerService : IPeerService
             _logger.LogError(ex, "Failed to download file from {Teammate}", teammateName);
             return $"Error: {ex.Message}";
         }
-    }
-
-    private class ShareDiscoveryDto
-    {
-        public string Alias { get; set; } = "";
     }
 }

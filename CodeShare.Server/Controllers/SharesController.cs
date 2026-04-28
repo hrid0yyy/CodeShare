@@ -99,4 +99,20 @@ public class SharesController : ControllerBase
         
         return PhysicalFile(fullPath, "application/octet-stream", Path.GetFileName(fullPath));
     }
+
+    [HttpGet("tree/{alias}")]
+    public IActionResult GetShareTree(string alias)
+    {
+        var remoteIp = GetRemoteIp();
+        var share = _sharingService.GetShareForIp(alias, remoteIp);
+
+        if (share == null)
+        {
+            _logger.LogWarning("AUDIT: Tree Access DENIED from {IP} to share {Alias}. Reason: Share not found or IP not allowed.", remoteIp, alias);
+            return NotFound(new { message = "Share not found or access denied." });
+        }
+
+        var tree = _fileService.BuildTree(share.LocalPath, "", alias, "");
+        return Ok(tree);
+    }
 }

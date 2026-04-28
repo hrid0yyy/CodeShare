@@ -9,6 +9,7 @@
 
 .gemini
 WPF_RUN_COMMAND.txt
+GEMINI_SESSION.txt
 
 # User-specific files
 *.rsuser

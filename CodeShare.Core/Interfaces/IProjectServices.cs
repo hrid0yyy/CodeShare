@@ -1,5 +1,6 @@
 using CodeShare.Models;
 using CodeShare.Models.DTOs;
+using System.Text.Json.Serialization;
 
 namespace CodeShare.Interfaces;
 
@@ -32,11 +33,17 @@ public interface IDiscoveryService : IHostedService
 {
 }
 
+public record ShareDiscoveryDto(
+    [property: JsonPropertyName("alias")] string Alias, 
+    [property: JsonPropertyName("allow_upload")] bool AllowUpload, 
+    [property: JsonPropertyName("allow_download")] bool AllowDownload);
+
 public interface IPeerService
 {
     Task<List<TeammateDto>> DiscoverTeammatesAsync();
     Task<string?> ResolveTeammateIpAsync(string teammateName);
     Task<string> SendFileAsync(string localFilePath, string teammateName, string shareAlias = "default", string remoteSubPath = "");
-    Task<string> ListTeammateSharesAsync(string teammateName);
+    Task<List<ShareDiscoveryDto>> ListTeammateSharesAsync(string teammateName);
+    Task<TreeNode?> GetTeammateShareTreeAsync(string teammateName, string shareAlias);
     Task<string> DownloadFileAsync(string teammateName, string shareAlias, string remoteSubPath, string localDestinationDirectory);
 }

@@ -109,7 +109,11 @@ public class McpTools
     [McpServerTool, Description("Lists the virtual folder names a teammate has shared specifically with you.")]
     public async Task<string> ListTeammateShares([Description("The name of the teammate.")] string teammateName)
     {
-        return await _peerService.ListTeammateSharesAsync(teammateName);
+        var shares = await _peerService.ListTeammateSharesAsync(teammateName);
+        if (shares == null || shares.Count == 0) return $"{teammateName} has not shared any folders with you.";
+
+        var lines = shares.Select(s => $"- {s.Alias} (Upload: {s.AllowUpload}, Download: {s.AllowDownload})");
+        return $"Folders shared by {teammateName} with you:\n" + string.Join("\n", lines);
     }
 
     [McpServerTool, Description("Downloads a file from a teammate's shared folder to your local machine.")]

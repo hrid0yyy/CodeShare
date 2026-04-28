@@ -25,7 +25,6 @@ When asked to "Send a file to X":
 When asked to "Check what X is working on":
 1. Call `ListTeammateShares(X)`.
 2. Use `DownloadFile(X, alias, remoteFilePath, localDir)` to pull specific files.
-*(Note: Recursive tree browsing has been removed for security; agents must request specific files or have them shared directly.)*
 
 ### 3. Creating a Share
 When asked to "Share my project with X":
