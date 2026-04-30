@@ -8,22 +8,29 @@ namespace CodeShare.Services;
 public class SharingService : ISharingService
 {
     private readonly ConcurrentDictionary<string, ShareEntry> _shares = new(StringComparer.OrdinalIgnoreCase);
-    private readonly string _settingsPath;
-    private readonly string _defaultPath;
+    private readonly ILogger<SharingService> _logger;
+    private string? _settingsPath;
+    private string? _defaultPath;
 
-    public SharingService()
+    public SharingService(ILogger<SharingService> logger)
     {
-        _defaultPath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "CodeShare");
+        _logger = logger;
+    }
+
+    public async Task InitializeAsync(string? settingsRoot = null)
+    {
+        _defaultPath = settingsRoot ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "CodeShare");
         var settingsDir = Path.Combine(_defaultPath, "settings");
         Directory.CreateDirectory(settingsDir);
         _settingsPath = Path.Combine(settingsDir, "shares.json");
 
         InitializeDefaultShare();
-        LoadShares();
+        await LoadSharesAsync();
     }
 
     private void InitializeDefaultShare()
     {
+        if (_defaultPath == null) return;
         Directory.CreateDirectory(_defaultPath);
         _shares["default"] = new ShareEntry
         {
@@ -35,13 +42,13 @@ public class SharingService : ISharingService
         };
     }
 
-    private void LoadShares()
+    private async Task LoadSharesAsync()
     {
-        if (!File.Exists(_settingsPath)) return;
+        if (_settingsPath == null || !File.Exists(_settingsPath)) return;
 
         try
         {
-            var json = File.ReadAllText(_settingsPath);
+            var json = await File.ReadAllTextAsync(_settingsPath);
             var savedShares = JsonSerializer.Deserialize<List<ShareEntry>>(json);
             if (savedShares != null)
             {
@@ -53,31 +60,39 @@ public class SharingService : ISharingService
                     {
                         _shares[share.Alias] = share;
                     }
+                    else
+                    {
+                        _logger.LogWarning("Share {Alias} path {Path} does not exist. Keeping entry but it may be inaccessible.", share.Alias, share.LocalPath);
+                        // Keeping it for now as per code review #22 (don't silently drop)
+                        _shares[share.Alias] = share;
+                    }
                 }
             }
         }
         catch (Exception ex)
         {
-            // Log error or handle silently as it's a background load
-            Console.WriteLine($"Error loading shares: {ex.Message}");
+            _logger.LogError(ex, "Error loading shares from {Path}", _settingsPath);
         }
     }
 
-    private void SaveShares()
+    private async Task SaveSharesAsync()
     {
+        if (_settingsPath == null) return;
         try
         {
-            // We only save non-default shares as the default is recreated on startup
             var toSave = _shares.Values
                 .Where(s => !s.Alias.Equals("default", StringComparison.OrdinalIgnoreCase))
                 .ToList();
             
             var json = JsonSerializer.Serialize(toSave, new JsonSerializerOptions { WriteIndented = true });
-            File.WriteAllText(_settingsPath, json);
+            // Using WriteAllTextAsync is generally fine, but let's be explicit if needed.
+            // Actually, WriteAllTextAsync handles closing the stream. 
+            // The issue might be a race between SaveSharesAsync (fire-and-forget) and Dispose.
+            await File.WriteAllTextAsync(_settingsPath, json);
         }
         catch (Exception ex)
         {
-            Console.WriteLine($"Error saving shares: {ex.Message}");
+            _logger.LogError(ex, "Error saving shares to {Path}", _settingsPath);
         }
     }
 
@@ -96,7 +111,7 @@ public class SharingService : ISharingService
         };
 
         _shares[entry.Alias] = entry;
-        SaveShares();
+        _ = SaveSharesAsync();
         return true;
     }
 
@@ -106,7 +121,7 @@ public class SharingService : ISharingService
         
         if (_shares.TryRemove(alias, out _))
         {
-            SaveShares();
+            _ = SaveSharesAsync();
             return true;
         }
         return false;
@@ -131,12 +146,11 @@ public class SharingService : ISharingService
 
     private bool IsIpAllowed(ShareEntry share, string remoteIp)
     {
-        if (remoteIp.StartsWith("::ffff:")) remoteIp = remoteIp.Replace("::ffff:", "");
+        // Normalize IPv4-mapped IPv6 addresses
+        if (remoteIp.StartsWith("::ffff:")) remoteIp = remoteIp[7..];
 
         return share.AllowedIps.Contains("*") || 
-               share.AllowedIps.Contains(remoteIp) || 
-               remoteIp == "127.0.0.1" || 
-               remoteIp == "::1" || 
-               remoteIp == "localhost";
+               share.AllowedIps.Contains(remoteIp);
+        // Removed unconditional localhost bypass (Security Issue #2)
     }
 }

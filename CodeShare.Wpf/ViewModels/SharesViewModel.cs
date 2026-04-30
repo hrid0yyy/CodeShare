@@ -35,19 +35,7 @@ public class SharesViewModel : INotifyPropertyChanged
         var targets = allowedTargets.Split(',', StringSplitOptions.RemoveEmptyEntries).Select(t => t.Trim()).ToList();
         if (targets.Count == 0) targets.Add("*");
 
-        var allowedIps = new List<string>();
-        foreach (var target in targets)
-        {
-            if (target == "*")
-            {
-                allowedIps.Add("*");
-                continue;
-            }
-
-            // Try to resolve as a username, otherwise treat as IP
-            var resolvedIp = await _peerService.ResolveTeammateIpAsync(target);
-            allowedIps.Add(resolvedIp ?? target);
-        }
+        var allowedIps = await _peerService.ResolveTargetsAsync(targets);
 
         if (_sharingService.AddShare(alias, localPath, allowedIps, upload, download))
         {

@@ -29,19 +29,7 @@ public class McpTools
         [Description("Whether teammates are allowed to download files from this share.")] bool allowDownload = false)
     {
         var targets = allowedTargets.Split(',', StringSplitOptions.RemoveEmptyEntries).Select(t => t.Trim()).ToList();
-        var allowedIps = new List<string>();
-
-        foreach (var target in targets)
-        {
-            if (target == "*")
-            {
-                allowedIps.Add("*");
-                continue;
-            }
-
-            var resolvedIp = await _peerService.ResolveTeammateIpAsync(target);
-            allowedIps.Add(resolvedIp ?? target);
-        }
+        var allowedIps = await _peerService.ResolveTargetsAsync(targets);
 
         if (_sharing.AddShare(alias, localPath, allowedIps, allowUpload, allowDownload))
         {

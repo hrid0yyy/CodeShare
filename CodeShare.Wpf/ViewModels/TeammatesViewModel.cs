@@ -8,28 +8,10 @@ using CodeShare.Models.DTOs;
 using Microsoft.Win32;
 using System.IO;
 
+using CodeShare.Wpf.Commands;
+using Serilog;
+
 namespace CodeShare.Wpf.ViewModels;
-
-public class RelayCommand : ICommand
-{
-    private readonly Action<object?> _execute;
-    private readonly Predicate<object?>? _canExecute;
-
-    public RelayCommand(Action<object?> execute, Predicate<object?>? canExecute = null)
-    {
-        _execute = execute;
-        _canExecute = canExecute;
-    }
-
-    public event EventHandler? CanExecuteChanged
-    {
-        add => CommandManager.RequerySuggested += value;
-        remove => CommandManager.RequerySuggested -= value;
-    }
-
-    public bool CanExecute(object? parameter) => _canExecute?.Invoke(parameter) ?? true;
-    public void Execute(object? parameter) => _execute(parameter);
-}
 
 public class TeammatesViewModel : INotifyPropertyChanged
 {
@@ -42,6 +24,7 @@ public class TeammatesViewModel : INotifyPropertyChanged
 
     public ICommand DownloadCommand { get; }
     public ICommand UploadCommand { get; }
+    public ICommand SendFilesCommand { get; }
 
     public ObservableCollection<TeammateDto> Teammates { get; } = new();
 
@@ -54,7 +37,7 @@ public class TeammatesViewModel : INotifyPropertyChanged
             {
                 _selectedTeammate = value;
                 OnPropertyChanged();
-                _ = LoadSharesForSelectedTeammate();
+                _ = LoadSharesForSelectedTeammate().ContinueWith(t => { if (t.IsFaulted) Log.Error(t.Exception, "Error loading teammate shares"); });
             }
         }
     }
@@ -74,7 +57,7 @@ public class TeammatesViewModel : INotifyPropertyChanged
             {
                 _selectedShare = value;
                 OnPropertyChanged();
-                _ = LoadTreeForSelectedShare();
+                _ = LoadTreeForSelectedShare().ContinueWith(t => { if (t.IsFaulted) Log.Error(t.Exception, "Error loading share tree"); });
             }
         }
     }
@@ -91,10 +74,12 @@ public class TeammatesViewModel : INotifyPropertyChanged
         
         DownloadCommand = new RelayCommand(async (p) => await ExecuteDownload(p), (p) => p is TreeNode node && !node.IsDirectory && SelectedShare?.AllowDownload == true);
         UploadCommand = new RelayCommand(async (_) => await ExecuteUpload(), (_) => SelectedShare?.AllowUpload == true);
+        SendFilesCommand = new RelayCommand(async (p) => await ExecuteSendFiles(p));
 
         _timer = new DispatcherTimer
         {
-            Interval = TimeSpan.FromSeconds(5)
+            // Performance Issue #25: Use longer interval (30s) instead of 5s
+            Interval = TimeSpan.FromSeconds(30)
         };
         _timer.Tick += async (s, e) => await RefreshTeammates();
         _timer.Start();
@@ -135,7 +120,24 @@ public class TeammatesViewModel : INotifyPropertyChanged
                 var result = await _peerService.SendFileAsync(fileName, SelectedTeammate.Name, SelectedShare.Alias);
                 System.Windows.MessageBox.Show(result, "Upload");
             }
-            _ = LoadTreeForSelectedShare(); // Refresh tree
+            _ = LoadTreeForSelectedShare().ContinueWith(t => { if (t.IsFaulted) Log.Error(t.Exception, "Error refreshing share tree after upload"); });
+        }
+    }
+
+    private async Task ExecuteSendFiles(object? parameter)
+    {
+        if (parameter is not object[] values || values.Length != 2) return;
+        
+        var files = values[0] as string[];
+        var teammate = values[1] as TeammateDto;
+
+        if (teammate != null && files != null && files.Length > 0)
+        {
+            foreach (var file in files)
+            {
+                var result = await _peerService.SendFileAsync(file, teammate.Name);
+                System.Windows.MessageBox.Show(result, "File Transfer");
+            }
         }
     }
 
@@ -143,8 +145,11 @@ public class TeammatesViewModel : INotifyPropertyChanged
     {
         if (SelectedTeammate == null)
         {
-            SelectedTeammateShares.Clear();
-            SelectedShare = null;
+            System.Windows.Application.Current.Dispatcher.Invoke(() =>
+            {
+                SelectedTeammateShares.Clear();
+                SelectedShare = null;
+            });
             return;
         }
 
@@ -170,23 +175,36 @@ public class TeammatesViewModel : INotifyPropertyChanged
 
     public async Task RefreshTeammates()
     {
-        var discovered = await _peerService.DiscoverTeammatesAsync();
-        
-        System.Windows.Application.Current.Dispatcher.Invoke(() =>
+        try
         {
-            var toRemove = Teammates.Where(t => !discovered.Any(d => d.Ip == t.Ip)).ToList();
-            foreach (var t in toRemove) Teammates.Remove(t);
-
-            foreach (var d in discovered)
+            var discovered = await _peerService.DiscoverTeammatesAsync();
+            
+            System.Windows.Application.Current.Dispatcher.Invoke(() =>
             {
-                var existing = Teammates.FirstOrDefault(t => t.Ip == d.Ip);
-                if (existing == null)
+                // Remove teammates who are no longer on the network (deduplicated by IP)
+                var toRemove = Teammates.Where(t => !discovered.Any(d => d.Ip == t.Ip)).ToList();
+                foreach (var t in toRemove) Teammates.Remove(t);
+
+                foreach (var d in discovered)
                 {
-                    Teammates.Add(d);
+                    var existing = Teammates.FirstOrDefault(t => t.Ip == d.Ip);
+                    if (existing == null)
+                    {
+                        Teammates.Add(d);
+                    }
+                    else if (existing.Name != d.Name)
+                    {
+                        // Code Quality Issue #18: Reflect name changes
+                        var index = Teammates.IndexOf(existing);
+                        Teammates[index] = d;
+                    }
                 }
-                // No update needed for record types with init-only properties
-            }
-        });
+            });
+        }
+        catch (Exception ex)
+        {
+            Log.Error(ex, "Error refreshing teammates");
+        }
     }
 
     public event PropertyChangedEventHandler? PropertyChanged;

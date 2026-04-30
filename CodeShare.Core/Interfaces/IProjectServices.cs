@@ -12,6 +12,7 @@ public interface ISettingsService
 
 public interface ISharingService
 {
+    Task InitializeAsync(string? settingsRoot = null);
     bool AddShare(string alias, string localPath, List<string> allowedIps, bool allowUpload = false, bool allowDownload = false);
     bool RemoveShare(string alias);
     List<ShareEntry> GetShares();
@@ -33,15 +34,11 @@ public interface IDiscoveryService : IHostedService
 {
 }
 
-public record ShareDiscoveryDto(
-    [property: JsonPropertyName("alias")] string Alias, 
-    [property: JsonPropertyName("allow_upload")] bool AllowUpload, 
-    [property: JsonPropertyName("allow_download")] bool AllowDownload);
-
 public interface IPeerService
 {
     Task<List<TeammateDto>> DiscoverTeammatesAsync();
     Task<string?> ResolveTeammateIpAsync(string teammateName);
+    Task<List<string>> ResolveTargetsAsync(IEnumerable<string> targets);
     Task<string> SendFileAsync(string localFilePath, string teammateName, string shareAlias = "default", string remoteSubPath = "");
     Task<List<ShareDiscoveryDto>> ListTeammateSharesAsync(string teammateName);
     Task<TreeNode?> GetTeammateShareTreeAsync(string teammateName, string shareAlias);

@@ -1,5 +1,6 @@
 using System.Net.Http.Headers;
 using System.Text.Json;
+using System.Collections.Concurrent;
 using CodeShare.Interfaces;
 using CodeShare.Models.DTOs;
 using Zeroconf;
@@ -11,6 +12,8 @@ public class PeerService : IPeerService
     private static readonly HttpClient HttpClient = new();
     private readonly ISettingsService _settings;
     private readonly ILogger<PeerService> _logger;
+    private readonly ConcurrentDictionary<string, (string Ip, DateTime Expiry)> _resolutionCache = new();
+    private readonly TimeSpan _cacheDuration = TimeSpan.FromSeconds(30);
 
     public PeerService(ISettingsService settings, ILogger<PeerService> logger)
     {
@@ -35,19 +38,53 @@ public class PeerService : IPeerService
                         if (propertySet.TryGetValue("user", out string? broadcastedName))
                         {
                             teammates.Add(new TeammateDto(broadcastedName, host.IPAddress));
+                            
+                            // Update cache while we're at it
+                            _resolutionCache[broadcastedName] = (host.IPAddress, DateTime.UtcNow.Add(_cacheDuration));
                         }
                     }
                 }
             }
         }
 
-        return teammates.DistinctBy(t => t.Name).ToList();
+        // Security Issue #17: Deduplicate by IP, as names are user-controlled
+        return teammates.DistinctBy(t => t.Ip).ToList();
     }
 
     public async Task<string?> ResolveTeammateIpAsync(string teammateName)
     {
+        if (_resolutionCache.TryGetValue(teammateName, out var cached) && cached.Expiry > DateTime.UtcNow)
+        {
+            return cached.Ip;
+        }
+
         var teammates = await DiscoverTeammatesAsync();
-        return teammates.FirstOrDefault(t => t.Name.Equals(teammateName, StringComparison.OrdinalIgnoreCase))?.Ip;
+        var ip = teammates.FirstOrDefault(t => t.Name.Equals(teammateName, StringComparison.OrdinalIgnoreCase))?.Ip;
+        
+        if (ip != null)
+        {
+            _resolutionCache[teammateName] = (ip, DateTime.UtcNow.Add(_cacheDuration));
+        }
+        
+        return ip;
+    }
+
+    public async Task<List<string>> ResolveTargetsAsync(IEnumerable<string> targets)
+    {
+        var resolvedIps = new List<string>();
+        foreach (var target in targets)
+        {
+            if (target == "*")
+            {
+                resolvedIps.Add("*");
+                continue;
+            }
+
+            // Try to resolve as a username, otherwise treat as IP
+            var resolvedIp = await ResolveTeammateIpAsync(target);
+            resolvedIps.Add(resolvedIp ?? target);
+        }
+        return resolvedIps;
     }
 
     public async Task<string> SendFileAsync(string localFilePath, string teammateName, string shareAlias = "default", string remoteSubPath = "")
@@ -79,7 +116,9 @@ public class PeerService : IPeerService
 
             using var request = new HttpRequestMessage(HttpMethod.Post, url);
             request.Content = form;
-            request.Headers.Add("X-Sender-Name", _settings.DeveloperName);
+            var senderName = _settings.DeveloperName;
+            senderName = senderName.Length > 50 ? senderName[..50] : senderName;
+            request.Headers.Add("X-Sender-Name", senderName);
 
             var response = await HttpClient.SendAsync(request);
             if (response.IsSuccessStatusCode)

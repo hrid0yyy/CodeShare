@@ -142,6 +142,7 @@ public class SharesControllerTests
             fileMock.Setup(f => f.FileName).Returns("hello.txt");
             fileMock.Setup(f => f.CopyToAsync(It.IsAny<Stream>(), default)).Returns(Task.CompletedTask);
 
+            _fileServiceMock.Setup(f => f.NormalizeRelativePath("")).Returns("");
             _fileServiceMock.Setup(f => f.GetFullPath(tmpRoot, "")).Returns(tmpRoot);
             _fileServiceMock.Setup(f => f.SaveFileAsync(tmpRoot, fileMock.Object))
                 .ReturnsAsync(Path.Combine(tmpRoot, "hello.txt"));
@@ -197,6 +198,7 @@ public class SharesControllerTests
         var nonExisting = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString(), "nope.txt");
         var share = MakeShare("myshare", "/sharepath", allowDownload: true);
         _sharingMock.Setup(s => s.GetShareForIp("myshare", "192.168.1.5")).Returns(share);
+        _fileServiceMock.Setup(f => f.NormalizeRelativePath("nope.txt")).Returns("nope.txt");
         _fileServiceMock.Setup(f => f.GetFullPath("/sharepath", "nope.txt")).Returns(nonExisting);
         var controller = CreateController();
 
@@ -213,6 +215,7 @@ public class SharesControllerTests
         {
             var share = MakeShare("myshare", Path.GetDirectoryName(tmpFile)!, allowDownload: true);
             _sharingMock.Setup(s => s.GetShareForIp("myshare", "192.168.1.5")).Returns(share);
+            _fileServiceMock.Setup(f => f.NormalizeRelativePath(Path.GetFileName(tmpFile))).Returns(Path.GetFileName(tmpFile));
             _fileServiceMock
                 .Setup(f => f.GetFullPath(share.LocalPath, Path.GetFileName(tmpFile)))
                 .Returns(tmpFile);

@@ -11,44 +11,62 @@ public class DiscoveryService : IDiscoveryService
     private ServiceDiscovery? _discovery;
     private ServiceProfile? _service;
     private readonly ISettingsService _settings;
+    private readonly ILogger<DiscoveryService> _logger;
 
-    public DiscoveryService(ISettingsService settings)
+    public DiscoveryService(ISettingsService settings, ILogger<DiscoveryService> logger)
     {
         _settings = settings;
+        _logger = logger;
     }
 
     public Task StartAsync(CancellationToken cancellationToken)
     {
         _settings.OnNameChanged += HandleNameChanged;
-        StartAdvertising();
+        try
+        {
+            StartAdvertising();
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Failed to start initial mDNS advertising.");
+        }
         return Task.CompletedTask;
     }
 
     private void StartAdvertising()
     {
-        StopAdvertising();
+        try
+        {
+            StopAdvertising();
 
-        _mdns = new MulticastService(filter: nics => nics
-            .Where(nic => nic.OperationalStatus == OperationalStatus.Up)
-            .Where(nic => nic.NetworkInterfaceType != NetworkInterfaceType.Loopback)
-            .Where(nic => !nic.Description.Contains("Virtual", StringComparison.OrdinalIgnoreCase))
-            .Where(nic => !nic.Description.Contains("Pseudo", StringComparison.OrdinalIgnoreCase))
-            .Where(nic => !nic.Description.Contains("WSL", StringComparison.OrdinalIgnoreCase))
-            .Where(nic => !nic.Description.Contains("vEthernet", StringComparison.OrdinalIgnoreCase))
-        );
+            _mdns = new MulticastService(filter: nics => nics
+                .Where(nic => nic.OperationalStatus == OperationalStatus.Up)
+                .Where(nic => nic.NetworkInterfaceType != NetworkInterfaceType.Loopback)
+                .Where(nic => !nic.Description.Contains("Virtual", StringComparison.OrdinalIgnoreCase))
+                .Where(nic => !nic.Description.Contains("Pseudo", StringComparison.OrdinalIgnoreCase))
+                .Where(nic => !nic.Description.Contains("WSL", StringComparison.OrdinalIgnoreCase))
+                .Where(nic => !nic.Description.Contains("vEthernet", StringComparison.OrdinalIgnoreCase))
+            );
 
-        _discovery = new ServiceDiscovery(_mdns);
+            _discovery = new ServiceDiscovery(_mdns);
 
-        _service = new ServiceProfile(
-            instanceName: _settings.DeveloperName,
-            serviceName: "_codeshare._tcp",
-            port: 8000);
+            _service = new ServiceProfile(
+                instanceName: _settings.DeveloperName,
+                serviceName: "_codeshare._tcp",
+                port: 8000);
 
-        _service.AddProperty("app", "CodeShare_Dropzone");
-        _service.AddProperty("user", _settings.DeveloperName.ToLowerInvariant());
+            _service.AddProperty("app", "CodeShare_Dropzone");
+            _service.AddProperty("user", _settings.DeveloperName.ToLowerInvariant());
 
-        _discovery.Advertise(_service);
-        _mdns.Start();
+            _discovery.Advertise(_service);
+            _mdns.Start();
+            _logger.LogInformation("mDNS Advertising started for user: {User}", _settings.DeveloperName);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Failed to start mDNS advertising.");
+            // Don't rethrow to avoid crashing the whole application, but it's a major failure.
+        }
     }
 
     private void StopAdvertising()

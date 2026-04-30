@@ -26,3 +26,8 @@ public record TreeNode(
 public record TeammateDto(
     [property: JsonPropertyName("name")] string Name, 
     [property: JsonPropertyName("ip")] string Ip);
+
+public record ShareDiscoveryDto(
+    [property: JsonPropertyName("alias")] string Alias, 
+    [property: JsonPropertyName("allow_upload")] bool AllowUpload, 
+    [property: JsonPropertyName("allow_download")] bool AllowDownload);

@@ -24,9 +24,11 @@ namespace CodeShare.Server
             }
 
             // Simple Bearer token check
-            if (!context.Request.Headers.TryGetValue("Authorization", out var authHeader) ||
-                !authHeader.ToString().StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase) ||
-                authHeader.ToString().Substring(7) != _token)
+            if (!context.Request.Headers.TryGetValue("Authorization", out var authHeaderValue) ||
+                !authHeaderValue.ToString().StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase) ||
+                !System.Security.Cryptography.CryptographicOperations.FixedTimeEquals(
+                    System.Text.Encoding.UTF8.GetBytes(authHeaderValue.ToString().Substring(7)),
+                    System.Text.Encoding.UTF8.GetBytes(_token!)))
             {
                 context.Response.StatusCode = 401;
                 context.Response.ContentType = "text/plain";

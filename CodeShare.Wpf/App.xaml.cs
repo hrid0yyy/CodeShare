@@ -2,6 +2,7 @@ using System.Windows;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using CodeShare.Server;
+using CodeShare.Interfaces;
 using Microsoft.Extensions.Configuration;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Builder;
@@ -73,6 +74,9 @@ public partial class App : Application
         {
             await _host.StartAsync();
 
+            var sharingService = _host.Services.GetRequiredService<ISharingService>();
+            await sharingService.InitializeAsync();
+            
             var mainWindow = _host.Services.GetRequiredService<MainWindow>();
             mainWindow.Show();
 
@@ -89,12 +93,21 @@ public partial class App : Application
     protected override async void OnExit(ExitEventArgs e)
     {
         Log.Information("WPF Application exiting...");
-        using (_host)
+        try
         {
-            await _host.StopAsync();
+            using (_host)
+            {
+                await _host.StopAsync(TimeSpan.FromSeconds(5));
+            }
         }
-        Log.CloseAndFlush();
-
-        base.OnExit(e);
+        catch (Exception ex)
+        {
+            Log.Error(ex, "Error during application shutdown");
+        }
+        finally
+        {
+            Log.CloseAndFlush();
+            base.OnExit(e);
+        }
     }
 }

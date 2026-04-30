@@ -30,10 +30,25 @@ public class FileService : IFileService
         return Path.Combine(segments);
     }
 
+    private static readonly string[] ReservedWindowsNames = 
+    { 
+        "CON", "PRN", "AUX", "NUL", 
+        "COM1", "COM2", "COM3", "COM4", "COM5", "COM6", "COM7", "COM8", "COM9", 
+        "LPT1", "LPT2", "LPT3", "LPT4", "LPT5", "LPT6", "LPT7", "LPT8", "LPT9" 
+    };
+
     public async Task<string> SaveFileAsync(string targetDirectory, IFormFile file)
     {
         Directory.CreateDirectory(targetDirectory);
         var fileName = Path.GetFileName(file.FileName);
+
+        // Security Issue #23: Sanitize against Windows reserved names
+        var nameWithoutExt = Path.GetFileNameWithoutExtension(fileName).ToUpperInvariant();
+        if (ReservedWindowsNames.Contains(nameWithoutExt))
+        {
+            fileName = "_" + fileName;
+        }
+
         var fullFilePath = Path.Combine(targetDirectory, fileName);
 
         await using var stream = File.Create(fullFilePath);
@@ -44,19 +59,52 @@ public class FileService : IFileService
 
     public TreeNode BuildTree(string directoryPath, string relativePath, string rootName, string apiPathPrefix = "/")
     {
+        return BuildTreeRecursive(directoryPath, relativePath, rootName, apiPathPrefix, 0);
+    }
+
+    private TreeNode BuildTreeRecursive(string directoryPath, string relativePath, string rootName, string apiPathPrefix, int depth)
+    {
+        // Performance Issue #27: Bound recursion depth
+        if (depth > 10) 
+        {
+            return new TreeNode(Path.GetFileName(directoryPath), BuildApiPath(relativePath, apiPathPrefix), true, new List<TreeNode> { new TreeNode("[Truncated - Too Deep]", "", false, null) });
+        }
+
         var directoryInfo = new DirectoryInfo(directoryPath);
         var children = new List<TreeNode>();
 
-        foreach (var directory in directoryInfo.GetDirectories().OrderBy(d => d.Name))
+        try
         {
-            var childRelativePath = CombineRelativePath(relativePath, directory.Name);
-            children.Add(BuildTree(directory.FullName, childRelativePath, rootName, apiPathPrefix));
-        }
+            foreach (var directory in directoryInfo.GetDirectories().OrderBy(d => d.Name))
+            {
+                var childRelativePath = CombineRelativePath(relativePath, directory.Name);
+                children.Add(BuildTreeRecursive(directory.FullName, childRelativePath, rootName, apiPathPrefix, depth + 1));
+                
+                if (children.Count > 1000) // Bound file count
+                {
+                    children.Add(new TreeNode("[Truncated - Too Many Items]", "", false, null));
+                    break;
+                }
+            }
 
-        foreach (var file in directoryInfo.GetFiles().OrderBy(f => f.Name))
+            if (children.Count <= 1000)
+            {
+                foreach (var file in directoryInfo.GetFiles().OrderBy(f => f.Name))
+                {
+                    var childRelativePath = CombineRelativePath(relativePath, file.Name);
+                    children.Add(new TreeNode(file.Name, BuildApiPath(childRelativePath, apiPathPrefix), false, null));
+
+                    if (children.Count > 1000)
+                    {
+                        children.Add(new TreeNode("[Truncated - Too Many Items]", "", false, null));
+                        break;
+                    }
+                }
+            }
+        }
+        catch (UnauthorizedAccessException)
         {
-            var childRelativePath = CombineRelativePath(relativePath, file.Name);
-            children.Add(new TreeNode(file.Name, BuildApiPath(childRelativePath, apiPathPrefix), false, null));
+            children.Add(new TreeNode("[Access Denied]", "", false, null));
         }
 
         var nodeName = string.IsNullOrEmpty(relativePath) ? rootName : directoryInfo.Name;

@@ -31,7 +31,7 @@ public class SharesController : ControllerBase
             .Select(s => new 
             { 
                 alias = s.Alias, 
-                path = s.LocalPath,
+                // Security Issue #5: Don't leak full local path
                 allow_upload = s.AllowUpload,
                 allow_download = s.AllowDownload
             })
@@ -60,10 +60,21 @@ public class SharesController : ControllerBase
 
         if (request.File == null || request.File.Length == 0) return BadRequest(new { message = "File required." });
 
-        var targetDir = _fileService.GetFullPath(share.LocalPath, request.Path ?? "");
+        // Security Issue #1: Normalize and validate relative path to prevent traversal
+        var relativePath = _fileService.NormalizeRelativePath(request.Path);
+        if (relativePath == null)
+        {
+            _logger.LogWarning("AUDIT: Upload Access DENIED from {IP} to share {Alias}. Reason: Invalid/Traversal path {Path}", remoteIp, alias, request.Path);
+            return BadRequest(new { message = "Invalid path." });
+        }
+
+        var targetDir = _fileService.GetFullPath(share.LocalPath, relativePath);
         var fullFilePath = await _fileService.SaveFileAsync(targetDir, request.File);
         
         var senderName = Request.Headers["X-Sender-Name"].ToString() ?? "Unknown";
+        // Security Issue #7: Truncate/sanitize sender name
+        senderName = senderName.Length > 50 ? senderName[..50] : senderName;
+
         _logger.LogInformation("AUDIT: Upload SUCCESS from {SenderName} ({IP}) to share {Alias}. File: {FileName}", 
             senderName, remoteIp, alias, request.File.FileName);
 
@@ -89,7 +100,15 @@ public class SharesController : ControllerBase
             return StatusCode(StatusCodes.Status403Forbidden, new { message = "Download permission disabled for this share." });
         }
 
-        var fullPath = _fileService.GetFullPath(share.LocalPath, path);
+        // Security Issue #1: Normalize and validate relative path to prevent traversal
+        var relativePath = _fileService.NormalizeRelativePath(path);
+        if (relativePath == null)
+        {
+            _logger.LogWarning("AUDIT: Download Access DENIED from {IP} to share {Alias}. Reason: Invalid/Traversal path {Path}", remoteIp, alias, path);
+            return BadRequest(new { message = "Invalid path." });
+        }
+
+        var fullPath = _fileService.GetFullPath(share.LocalPath, relativePath);
         if (!System.IO.File.Exists(fullPath))
         {
             return NotFound(new { message = "File not found." });

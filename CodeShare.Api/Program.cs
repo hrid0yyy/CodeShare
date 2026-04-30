@@ -33,7 +33,7 @@ namespace CodeShare
                 }
 
                 bool includeMcp = options.Mode.Equals("both", StringComparison.OrdinalIgnoreCase);
-                var app = CreateWebApplication(args, options, includeMcp);
+                var app = await CreateWebApplicationAsync(args, options, includeMcp);
                 await app.RunAsync();
             }
             catch (Exception ex)
@@ -137,7 +137,7 @@ namespace CodeShare
             }
         }
 
-        private static WebApplication CreateWebApplication(string[] args, StartupOptions options, bool includeMcp)
+        private static async Task<WebApplication> CreateWebApplicationAsync(string[] args, StartupOptions options, bool includeMcp)
         {
             var builder = WebApplication.CreateBuilder(args);
             builder.Host.UseSerilog();
@@ -179,8 +179,17 @@ namespace CodeShare
                 app.UseSwaggerUI();
             }
 
-            app.UseAuthorization();
+            // Security Issue #4: Middleware order - Auth before Authz
             app.UseMiddleware<BearerTokenMiddleware>();
+            app.UseAuthorization();
+            
+            // Initialize SharingService
+            using (var scope = app.Services.CreateScope())
+            {
+                var sharingService = scope.ServiceProvider.GetRequiredService<ISharingService>();
+                await sharingService.InitializeAsync();
+            }
+
             app.MapControllers();
 
             return app;

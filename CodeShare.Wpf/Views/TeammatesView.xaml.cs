@@ -8,16 +8,16 @@ namespace CodeShare.Wpf.Views;
 
 public partial class TeammatesView : UserControl
 {
-    private readonly IPeerService _peerService;
+    private readonly TeammatesViewModel _viewModel;
 
-    public TeammatesView(TeammatesViewModel viewModel, IPeerService peerService)
+    public TeammatesView(TeammatesViewModel viewModel)
     {
         InitializeComponent();
         DataContext = viewModel;
-        _peerService = peerService;
+        _viewModel = viewModel;
     }
 
-    private async void Teammate_Drop(object sender, DragEventArgs e)
+    private void Teammate_Drop(object sender, DragEventArgs e)
     {
         if (e.Data.GetDataPresent(DataFormats.FileDrop))
         {
@@ -26,11 +26,9 @@ public partial class TeammatesView : UserControl
 
             if (teammate != null && files.Length > 0)
             {
-                foreach (var file in files)
+                if (_viewModel.SendFilesCommand.CanExecute(null))
                 {
-                    // Show some UI feedback?
-                    var result = await _peerService.SendFileAsync(file, teammate.Name);
-                    MessageBox.Show(result, "File Transfer");
+                    _viewModel.SendFilesCommand.Execute(new object[] { files, teammate });
                 }
             }
         }
