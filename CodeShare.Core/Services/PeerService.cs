@@ -215,4 +215,58 @@ public class PeerService : IPeerService
             return $"Error: {ex.Message}";
         }
     }
+
+    public async Task<string> GetFileContentAsync(string teammateName, string shareAlias, string remoteSubPath)
+    {
+        var ip = await ResolveTeammateIpAsync(teammateName);
+        if (ip == null) return "Error: Teammate not found.";
+
+        try
+        {
+            var url = $"http://{ip}:8000/api/shares/download/{shareAlias}?path={Uri.EscapeDataString(remoteSubPath)}";
+
+            using var request = new HttpRequestMessage(HttpMethod.Get, url);
+            request.Headers.Add("X-Sender-Name", _settings.DeveloperName);
+
+            var response = await HttpClient.SendAsync(request);
+            if (!response.IsSuccessStatusCode) return $"Error: Failed to fetch content. Status: {response.StatusCode}";
+
+            return await response.Content.ReadAsStringAsync();
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Failed to get file content from {Teammate}", teammateName);
+            return $"Error: {ex.Message}";
+        }
+    }
+
+    public async Task<(string? Content, string? Error)> TryGetFileContentAsync(string teammateName, string shareAlias, string remoteSubPath, long maxBytes = 512_000)
+    {
+        var ip = await ResolveTeammateIpAsync(teammateName);
+        if (ip == null) return (null, "Teammate not found on the network.");
+
+        try
+        {
+            var url = $"http://{ip}:8000/api/shares/download/{shareAlias}?path={Uri.EscapeDataString(remoteSubPath)}";
+
+            using var request = new HttpRequestMessage(HttpMethod.Get, url);
+            request.Headers.Add("X-Sender-Name", _settings.DeveloperName);
+
+            var response = await HttpClient.SendAsync(request, HttpCompletionOption.ResponseHeadersRead);
+            if (!response.IsSuccessStatusCode)
+                return (null, $"Server returned {(int)response.StatusCode} {response.ReasonPhrase}.");
+
+            var contentLength = response.Content.Headers.ContentLength;
+            if (contentLength > maxBytes)
+                return (null, $"File is too large to preview ({contentLength / 1024} KB). Maximum is {maxBytes / 1024} KB.");
+
+            var content = await response.Content.ReadAsStringAsync();
+            return (content, null);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Failed to get file content from {Teammate}", teammateName);
+            return (null, ex.Message);
+        }
+    }
 }

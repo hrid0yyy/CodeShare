@@ -43,4 +43,6 @@ public interface IPeerService
     Task<List<ShareDiscoveryDto>> ListTeammateSharesAsync(string teammateName);
     Task<TreeNode?> GetTeammateShareTreeAsync(string teammateName, string shareAlias);
     Task<string> DownloadFileAsync(string teammateName, string shareAlias, string remoteSubPath, string localDestinationDirectory);
+    Task<string> GetFileContentAsync(string teammateName, string shareAlias, string remoteSubPath);
+    Task<(string? Content, string? Error)> TryGetFileContentAsync(string teammateName, string shareAlias, string remoteSubPath, long maxBytes = 512_000);
 }

@@ -9,6 +9,8 @@ using Microsoft.Win32;
 using System.IO;
 
 using CodeShare.Wpf.Commands;
+using CodeShare.Wpf.Helpers;
+using CodeShare.Wpf.Views;
 using Serilog;
 
 namespace CodeShare.Wpf.ViewModels;
@@ -21,8 +23,14 @@ public class TeammatesViewModel : INotifyPropertyChanged
     private ObservableCollection<ShareDiscoveryDto> _selectedTeammateShares = new();
     private ShareDiscoveryDto? _selectedShare;
     private TreeNode? _currentShareTree;
+    private string? _viewedFileContent;
+    private string? _viewedFileName;
+    private bool _isLoadingContent;
+    private string? _viewError;
 
     public ICommand DownloadCommand { get; }
+    public ICommand PreviewCommand { get; }
+    public ICommand ViewFileInlineCommand { get; }
     public ICommand UploadCommand { get; }
     public ICommand SendFilesCommand { get; }
 
@@ -68,11 +76,37 @@ public class TeammatesViewModel : INotifyPropertyChanged
         set { _currentShareTree = value; OnPropertyChanged(); }
     }
 
+    public string? ViewedFileContent
+    {
+        get => _viewedFileContent;
+        set { _viewedFileContent = value; OnPropertyChanged(); }
+    }
+
+    public string? ViewedFileName
+    {
+        get => _viewedFileName;
+        set { _viewedFileName = value; OnPropertyChanged(); }
+    }
+
+    public bool IsLoadingContent
+    {
+        get => _isLoadingContent;
+        set { _isLoadingContent = value; OnPropertyChanged(); }
+    }
+
+    public string? ViewError
+    {
+        get => _viewError;
+        set { _viewError = value; OnPropertyChanged(); }
+    }
+
     public TeammatesViewModel(IPeerService peerService)
     {
         _peerService = peerService;
         
         DownloadCommand = new RelayCommand(async (p) => await ExecuteDownload(p), (p) => p is TreeNode node && !node.IsDirectory && SelectedShare?.AllowDownload == true);
+        PreviewCommand = new RelayCommand(async (p) => await ExecutePreview(p), (p) => p is TreeNode node && !node.IsDirectory && SelectedShare?.AllowDownload == true && LanguageHelper.IsPreviewable(node.Name));
+        ViewFileInlineCommand = new RelayCommand(async (p) => await ExecuteViewInline(p), (p) => p is TreeNode node && !node.IsDirectory && SelectedShare?.AllowDownload == true && LanguageHelper.IsPreviewable(node.Name));
         UploadCommand = new RelayCommand(async (_) => await ExecuteUpload(), (_) => SelectedShare?.AllowUpload == true);
         SendFilesCommand = new RelayCommand(async (p) => await ExecuteSendFiles(p));
 
@@ -85,6 +119,63 @@ public class TeammatesViewModel : INotifyPropertyChanged
         _timer.Start();
 
         _ = RefreshTeammates();
+    }
+
+    private async Task ExecuteViewInline(object? parameter)
+    {
+        if (parameter is not TreeNode node || SelectedTeammate == null || SelectedShare == null) return;
+
+        IsLoadingContent = true;
+        ViewError = null;
+
+        try
+        {
+            var (content, error) = await _peerService.TryGetFileContentAsync(SelectedTeammate.Name, SelectedShare.Alias, node.Path);
+            if (error != null)
+            {
+                ViewError = error;
+                ViewedFileContent = null;
+                ViewedFileName = null;
+            }
+            else
+            {
+                ViewedFileName = node.Name;
+                ViewedFileContent = content;
+                ViewError = null;
+            }
+        }
+        catch (Exception ex)
+        {
+            Log.Error(ex, "Failed to view file {File}", node.Name);
+            ViewError = $"Failed to load file: {ex.Message}";
+        }
+        finally
+        {
+            IsLoadingContent = false;
+        }
+    }
+
+    private async Task ExecutePreview(object? parameter)
+    {
+        if (parameter is not TreeNode node || SelectedTeammate == null || SelectedShare == null) return;
+
+        try
+        {
+            var content = await _peerService.GetFileContentAsync(SelectedTeammate.Name, SelectedShare.Alias, node.Path);
+            if (content.StartsWith("Error:"))
+            {
+                System.Windows.MessageBox.Show(content, "Preview Error");
+                return;
+            }
+
+            var previewWindow = new FilePreviewWindow(node.Name, content);
+            previewWindow.Show();
+        }
+        catch (Exception ex)
+        {
+            Log.Error(ex, "Failed to preview file {File}", node.Name);
+            System.Windows.MessageBox.Show($"Failed to preview file: {ex.Message}", "Error");
+        }
     }
 
     private async Task ExecuteDownload(object? parameter)
