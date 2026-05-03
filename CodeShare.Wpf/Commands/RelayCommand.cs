@@ -1,6 +1,6 @@
 using System.Windows.Input;
 
-namespace CodeShare.Wpf.Commands;
+namespace CodeShare.Desktop.Commands;
 
 public class RelayCommand : ICommand
 {

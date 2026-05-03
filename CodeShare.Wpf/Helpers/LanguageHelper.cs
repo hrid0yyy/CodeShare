@@ -1,7 +1,7 @@
 using System.IO;
 using ICSharpCode.AvalonEdit.Highlighting;
 
-namespace CodeShare.Wpf.Helpers;
+namespace CodeShare.Desktop.Helpers;
 
 public static class LanguageHelper
 {

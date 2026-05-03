@@ -1,0 +1,314 @@
+<Page x:Class="CodeShare.Desktop.Views.TeammatesPage"
+      xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+      xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+      xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+      xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+      xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+      xmlns:local="clr-namespace:CodeShare.Desktop.Views"
+      xmlns:converters="clr-namespace:CodeShare.Desktop.Converters"
+      xmlns:dtos="clr-namespace:CodeShare.Models.DTOs;assembly=CodeShare.Core"
+      mc:Ignorable="d"
+      d:DesignHeight="700" d:DesignWidth="1100">
+    <Page.Resources>
+        <converters:BooleanToVisibilityConverter x:Key="BoolToVis" />
+        <converters:BooleanToVisibilityConverter x:Key="InvBoolToVis" Inverse="True" />
+        <converters:NullToVisibilityConverter x:Key="NullToVis" />
+        <converters:NullToVisibilityConverter x:Key="InvNullToVis" Inverse="True" />
+    </Page.Resources>
+
+    <Grid>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="300"/>
+            <ColumnDefinition Width="*"/>
+        </Grid.ColumnDefinitions>
+
+        <!-- ════════════════════════════════════════ -->
+        <!-- LEFT PANEL: Teammates                    -->
+        <!-- ════════════════════════════════════════ -->
+        <Grid Grid.Column="0">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="*"/>
+                <RowDefinition Height="Auto"/>
+            </Grid.RowDefinitions>
+
+            <!-- Header -->
+            <Border Grid.Row="0" Padding="16,14,16,10">
+                <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
+                    <ui:SymbolIcon Symbol="People24" FontSize="18" Margin="0,0,8,0"
+                                   Foreground="{DynamicResource TextFillColorPrimaryBrush}"/>
+                    <ui:TextBlock Text="Online" FontTypography="BodyStrong" FontSize="14" VerticalAlignment="Center"/>
+                    <Border Background="{DynamicResource SystemAccentColorPrimaryBrush}"
+                            CornerRadius="10" MinWidth="20" Height="20" Margin="8,0,0,0" Padding="6,0"
+                            HorizontalAlignment="Left" VerticalAlignment="Center">
+                        <ui:TextBlock Text="{Binding Teammates.Count}" FontSize="11" FontWeight="SemiBold"
+                                      Foreground="White" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    </Border>
+                </StackPanel>
+            </Border>
+
+            <!-- Teammate list -->
+            <ListBox Grid.Row="1" x:Name="TeammatesList"
+                     ItemsSource="{Binding Teammates}"
+                     SelectedItem="{Binding SelectedTeammate}"
+                     Background="Transparent" BorderThickness="0"
+                     HorizontalContentAlignment="Stretch"
+                     Padding="8,0" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                     PreviewMouseLeftButtonDown="TeammatesList_PreviewMouseDown">
+                <ListBox.ItemTemplate>
+                    <DataTemplate>
+                        <Grid Margin="4,3" AllowDrop="True" Drop="Teammate_Drop">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+
+                            <!-- Avatar with online indicator -->
+                            <Grid Margin="0,0,12,0" Width="40" Height="40">
+                                <Border Width="40" Height="40" CornerRadius="20"
+                                        Background="{DynamicResource ControlFillColorDefaultBrush}">
+                                    <ui:TextBlock Text="{Binding Name[0]}"
+                                                  Foreground="{DynamicResource SystemAccentColorPrimaryBrush}"
+                                                  FontSize="16" FontWeight="Bold"
+                                                  HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                </Border>
+                                <Ellipse Width="12" Height="12" Fill="#4EC9B0" Stroke="{DynamicResource ApplicationBackgroundBrush}"
+                                         StrokeThickness="2" HorizontalAlignment="Right" VerticalAlignment="Bottom"/>
+                            </Grid>
+
+                            <!-- Name + IP -->
+                            <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                <ui:TextBlock Text="{Binding Name}" FontTypography="BodyStrong" FontSize="13"/>
+                                <ui:TextBlock Text="{Binding Ip}" Appearance="Tertiary" FontSize="11" Margin="0,1,0,0"/>
+                            </StackPanel>
+
+                            <!-- Online dot -->
+                            <Ellipse Grid.Column="2" Width="8" Height="8" Fill="#4EC9B0"
+                                     VerticalAlignment="Center" Margin="0,0,4,0"/>
+                        </Grid>
+                    </DataTemplate>
+                </ListBox.ItemTemplate>
+            </ListBox>
+
+            <!-- Bottom status -->
+            <Border Grid.Row="2" Padding="16,10"
+                    BorderThickness="0,1,0,0"
+                    BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}">
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                    <Ellipse Width="6" Height="6" Fill="#4EC9B0" Margin="0,0,6,0" VerticalAlignment="Center"/>
+                    <ui:TextBlock Text="Discovery Active" Appearance="Tertiary" FontSize="11"/>
+                </StackPanel>
+            </Border>
+        </Grid>
+
+        <!-- Sidebar border -->
+        <Border Grid.Column="0" BorderThickness="0,0,1,0"
+                BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}"
+                HorizontalAlignment="Right"/>
+
+        <!-- ════════════════════════════════════════ -->
+        <!-- RIGHT PANEL: Content                     -->
+        <!-- ════════════════════════════════════════ -->
+
+        <!-- No Selection State -->
+        <Grid Grid.Column="1"
+              Visibility="{Binding SelectedTeammate, Converter={StaticResource InvNullToVis}}">
+            <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Margin="0,0,0,40">
+                <Border Width="96" Height="96" CornerRadius="48"
+                        Background="{DynamicResource ControlFillColorDefaultBrush}"
+                        HorizontalAlignment="Center" Margin="0,0,0,24">
+                    <ui:SymbolIcon Symbol="People24" FontSize="40" Opacity="0.25"/>
+                </Border>
+                <ui:TextBlock Text="Select a teammate" FontTypography="Subtitle"
+                              HorizontalAlignment="Center" Opacity="0.5" Margin="0,0,0,6"/>
+                <ui:TextBlock Text="Choose someone from the list to browse their shared folders"
+                              Appearance="Tertiary" FontSize="13" HorizontalAlignment="Center"
+                              TextAlignment="Center" MaxWidth="300"/>
+            </StackPanel>
+        </Grid>
+
+        <!-- Selected Teammate Content -->
+        <Grid Grid.Column="1"
+              Visibility="{Binding SelectedTeammate, Converter={StaticResource NullToVis}}">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="*"/>
+            </Grid.RowDefinitions>
+
+            <!-- ── Top Bar: Teammate info + share selector ── -->
+            <Border Grid.Row="0" Padding="20,14"
+                    BorderThickness="0,0,0,1"
+                    BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+
+                    <!-- Teammate name + share pills -->
+                    <StackPanel>
+                        <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
+                            <ui:SymbolIcon Symbol="Person24" FontSize="16" Margin="0,0,8,0"
+                                           Foreground="{DynamicResource TextFillColorPrimaryBrush}"/>
+                            <ui:TextBlock FontTypography="BodyStrong" FontSize="15">
+                                <ui:TextBlock.Text>
+                                    <Binding Path="SelectedTeammate.Name" StringFormat="Shares from {0}"/>
+                                </ui:TextBlock.Text>
+                            </ui:TextBlock>
+                        </StackPanel>
+
+                        <!-- Share selector pills -->
+                        <ItemsControl ItemsSource="{Binding SelectedTeammateShares}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <WrapPanel Orientation="Horizontal"/>
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Border Margin="0,0,6,4" Padding="10,6,12,6" CornerRadius="6"
+                                            Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"
+                                            BorderThickness="1"
+                                            BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}"
+                                            Cursor="Hand"
+                                            MouseLeftButtonUp="ShareCard_Click"
+                                            Tag="{Binding}">
+                                        <StackPanel Orientation="Horizontal">
+                                            <ui:SymbolIcon Symbol="Folder16" FontSize="13" Margin="0,0,7,0"
+                                                           Foreground="#DCBE6E"/>
+                                            <ui:TextBlock Text="{Binding Alias}" FontTypography="BodyStrong" FontSize="12"/>
+                                            <Border Visibility="{Binding AllowDownload, Converter={StaticResource BoolToVis}}"
+                                                    Background="{StaticResource SuccessBackground}" Padding="5,2" CornerRadius="3" Margin="8,0,0,0"
+                                                    VerticalAlignment="Center">
+                                                <ui:SymbolIcon Symbol="ArrowDownload16" FontSize="10"
+                                                               Foreground="{StaticResource SuccessText}"/>
+                                            </Border>
+                                            <Border Visibility="{Binding AllowUpload, Converter={StaticResource BoolToVis}}"
+                                                    Background="{StaticResource DangerBackground}" Padding="5,2" CornerRadius="3" Margin="4,0,0,0"
+                                                    VerticalAlignment="Center">
+                                                <ui:SymbolIcon Symbol="ArrowUpload16" FontSize="10"
+                                                               Foreground="{StaticResource DangerText}"/>
+                                            </Border>
+                                        </StackPanel>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+
+                    <!-- Upload button -->
+                    <ui:Button Grid.Column="1" Appearance="Primary"
+                               Command="{Binding UploadCommand}"
+                               Visibility="{Binding SelectedShare.AllowUpload, Converter={StaticResource BoolToVis}}"
+                               Padding="14,8" VerticalAlignment="Top"
+                               Content="Upload"
+                               Icon="{ui:SymbolIcon ArrowUpload24}"/>
+                </Grid>
+            </Border>
+
+            <!-- ── Main Content: File Tree + Code Viewer ── -->
+            <Grid Grid.Row="1">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="280" MinWidth="200"/>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="*" MinWidth="300"/>
+                </Grid.ColumnDefinitions>
+
+                <!-- File Explorer Panel -->
+                <Grid Grid.Column="0">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                    </Grid.RowDefinitions>
+
+                    <!-- Explorer header -->
+                    <Border Grid.Row="0" Padding="14,10"
+                            Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"
+                            BorderThickness="0,0,0,1"
+                            BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}">
+                        <StackPanel Orientation="Horizontal">
+                            <ui:SymbolIcon Symbol="FolderOpen24" FontSize="14" Margin="0,0,8,0"
+                                           Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
+                            <ui:TextBlock Text="E X P L O R E R" FontSize="11" FontWeight="SemiBold"
+                                          Appearance="Secondary" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- File tree -->
+                    <TreeView Grid.Row="1" Background="Transparent" BorderThickness="0"
+                              ItemsSource="{Binding CurrentShareTree.Children}"
+                              HorizontalContentAlignment="Stretch"
+                              Padding="4,4">
+                        <TreeView.ItemContainerStyle>
+                            <Style TargetType="TreeViewItem" BasedOn="{StaticResource {x:Type TreeViewItem}}">
+                                <Setter Property="Padding" Value="2,1"/>
+                                <Setter Property="IsExpanded" Value="True"/>
+                            </Style>
+                        </TreeView.ItemContainerStyle>
+                        <TreeView.Resources>
+                            <HierarchicalDataTemplate DataType="{x:Type dtos:TreeNode}" ItemsSource="{Binding Children}">
+                                <Grid Margin="0,1" Height="26">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto"/>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+
+                                    <ui:SymbolIcon Grid.Column="0" Margin="0,0,6,0" FontSize="15" VerticalAlignment="Center">
+                                        <ui:SymbolIcon.Style>
+                                            <Style TargetType="ui:SymbolIcon">
+                                                <Setter Property="Symbol" Value="Document20"/>
+                                                <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}"/>
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding IsDirectory}" Value="True">
+                                                        <Setter Property="Symbol" Value="FolderOpen20"/>
+                                                        <Setter Property="Foreground" Value="#DCBE6E"/>
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </ui:SymbolIcon.Style>
+                                    </ui:SymbolIcon>
+
+                                    <ui:TextBlock Grid.Column="1" Text="{Binding Name}" VerticalAlignment="Center"
+                                                  FontSize="13"/>
+
+                                    <!-- Action buttons for files -->
+                                    <StackPanel Grid.Column="2" Orientation="Horizontal"
+                                                Visibility="{Binding IsDirectory, Converter={StaticResource InvBoolToVis}}">
+                                        <ui:Button Appearance="Transparent" Padding="3" Margin="1,0"
+                                                   ToolTip="View inline" FontSize="10"
+                                                   Command="{Binding DataContext.ViewFileInlineCommand, RelativeSource={RelativeSource AncestorType=TreeView}}"
+                                                   CommandParameter="{Binding}">
+                                            <ui:SymbolIcon Symbol="Eye20" FontSize="13"/>
+                                        </ui:Button>
+                                        <ui:Button Appearance="Transparent" Padding="3" Margin="1,0"
+                                                   ToolTip="Pop out" FontSize="10"
+                                                   Command="{Binding DataContext.PreviewCommand, RelativeSource={RelativeSource AncestorType=TreeView}}"
+                                                   CommandParameter="{Binding}">
+                                            <ui:SymbolIcon Symbol="WindowNew20" FontSize="13"/>
+                                        </ui:Button>
+                                        <ui:Button Appearance="Transparent" Padding="3" Margin="1,0"
+                                                   ToolTip="Download" FontSize="10"
+                                                   Command="{Binding DataContext.DownloadCommand, RelativeSource={RelativeSource AncestorType=TreeView}}"
+                                                   CommandParameter="{Binding}">
+                                            <ui:SymbolIcon Symbol="ArrowDownload20" FontSize="13"
+                                                           Foreground="{DynamicResource SystemAccentColorPrimaryBrush}"/>
+                                        </ui:Button>
+                                    </StackPanel>
+                                </Grid>
+                            </HierarchicalDataTemplate>
+                        </TreeView.Resources>
+                    </TreeView>
+                </Grid>
+
+                <!-- Splitter -->
+                <GridSplitter Grid.Column="1" Width="1" HorizontalAlignment="Stretch"
+                              Background="{DynamicResource ControlStrokeColorDefaultBrush}"/>
+
+                <!-- Code Viewer -->
+                <local:CodeViewerControl Grid.Column="2" x:Name="InlineViewer"/>
+            </Grid>
+        </Grid>
+    </Grid>
+</Page>

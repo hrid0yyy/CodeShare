@@ -1,96 +1,73 @@
-<Window x:Class="CodeShare.Wpf.MainWindow"
+<ui:FluentWindow x:Class="CodeShare.Desktop.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
         xmlns:tb="http://www.hardcodet.net/taskbar"
-        xmlns:local="clr-namespace:CodeShare.Wpf"
+        xmlns:pages="clr-namespace:CodeShare.Desktop.Views"
         mc:Ignorable="d"
         Title="CodeShare" Height="720" Width="1150"
-        Background="{StaticResource AppBackground}"
-        WindowStartupLocation="CenterScreen">
-
-    <Window.Resources>
-        <ContextMenu x:Key="TrayMenu">
-            <MenuItem Header="Open CodeShare" Click="TrayOpen_Click"/>
-            <Separator/>
-            <MenuItem Header="Quit" Click="TrayExit_Click"/>
-        </ContextMenu>
-    </Window.Resources>
+        WindowStartupLocation="CenterScreen"
+        ExtendsContentIntoTitleBar="True"
+        WindowBackdropType="Mica"
+        WindowCornerPreference="Round">
 
     <Grid>
-        <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="230"/>
-            <ColumnDefinition Width="*"/>
-        </Grid.ColumnDefinitions>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+        </Grid.RowDefinitions>
 
-        <!-- Sidebar -->
-        <Border Grid.Column="0" Background="{StaticResource SidebarBackground}">
-            <Grid>
-                <Grid.RowDefinitions>
-                    <RowDefinition Height="Auto"/>
-                    <RowDefinition Height="*"/>
-                    <RowDefinition Height="Auto"/>
-                </Grid.RowDefinitions>
+        <ui:TitleBar Grid.Row="0" Title="CodeShare" ShowMaximize="True" ShowMinimize="True"/>
 
-                <!-- Logo -->
-                <StackPanel Grid.Row="0" Margin="24,28,24,24">
-                    <StackPanel Orientation="Horizontal">
-                        <Path Data="M10,4H4C2.89,4 2,4.89 2,6V18A2,2 0 0,0 4,20H20A2,2 0 0,0 22,18V8C22,6.89 21.1,6 20,6H12L10,4Z"
-                              Fill="{StaticResource AccentBrush}" Width="20" Height="20" Stretch="Uniform" Margin="0,0,10,0" VerticalAlignment="Center"/>
-                        <TextBlock Text="CodeShare" FontSize="20" FontWeight="Bold" Foreground="{StaticResource TextPrimary}"/>
-                    </StackPanel>
-                    <TextBlock Text="P2P Collaboration" FontSize="10" Foreground="{StaticResource TextSecondary}" Margin="30,2,0,0"/>
-                </StackPanel>
+        <ui:NavigationView x:Name="RootNavigation" Grid.Row="1"
+                           PaneDisplayMode="Left"
+                           IsBackButtonVisible="Collapsed"
+                           OpenPaneLength="220"
+                           TransitionDuration="200">
 
-                <!-- Navigation -->
-                <StackPanel Grid.Row="1" Margin="0,4,0,0">
-                    <Button x:Name="BtnTeammates" Style="{StaticResource NavButton}" Content="Teammates" Click="NavTeammates_Click" IsEnabled="False"/>
-                    <Button x:Name="BtnShares" Style="{StaticResource NavButton}" Content="My Shares" Click="NavShares_Click"/>
-                    <Button x:Name="BtnSettings" Style="{StaticResource NavButton}" Content="Settings" Click="NavSettings_Click"/>
-                </StackPanel>
+            <ui:NavigationView.Header>
+                <ui:BreadcrumbBar Margin="16,8"/>
+            </ui:NavigationView.Header>
 
-                <!-- Status -->
-                <Border Grid.Row="2" Margin="12,0,12,16" Padding="14,12" Background="{StaticResource CardBackground}" CornerRadius="10">
-                    <StackPanel>
-                        <TextBlock Text="STATUS" FontSize="9" FontWeight="Bold" Foreground="{StaticResource TextSecondary}" Margin="0,0,0,6"/>
-                        <StackPanel Orientation="Horizontal">
-                            <Ellipse Width="7" Height="7" Margin="0,0,8,0">
-                                <Ellipse.Fill>
-                                    <SolidColorBrush Color="#4EC9B0"/>
-                                </Ellipse.Fill>
-                            </Ellipse>
-                            <TextBlock Text="Discovery Active" FontSize="11.5" Foreground="{StaticResource TextPrimary}"/>
-                        </StackPanel>
-                    </StackPanel>
-                </Border>
-            </Grid>
-        </Border>
+            <ui:NavigationView.MenuItems>
+                <ui:NavigationViewItem Content="Teammates"
+                    Icon="{ui:SymbolIcon People24}"
+                    TargetPageType="{x:Type pages:TeammatesPage}" />
+                <ui:NavigationViewItem Content="My Shares"
+                    Icon="{ui:SymbolIcon FolderOpen24}"
+                    TargetPageType="{x:Type pages:SharesPage}" />
+            </ui:NavigationView.MenuItems>
 
-        <!-- Subtle sidebar border -->
-        <Rectangle Grid.Column="0" Width="1" HorizontalAlignment="Right" Fill="{StaticResource BorderBrush}"/>
+            <ui:NavigationView.FooterMenuItems>
+                <ui:NavigationViewItem Content="Settings"
+                    Icon="{ui:SymbolIcon Settings24}"
+                    TargetPageType="{x:Type pages:SettingsPage}" />
+            </ui:NavigationView.FooterMenuItems>
 
-        <!-- Main Content Area -->
-        <Grid Grid.Column="1">
-            <Grid.RowDefinitions>
-                <RowDefinition Height="Auto"/>
-                <RowDefinition Height="*"/>
-            </Grid.RowDefinitions>
+            <ui:NavigationView.ContentOverlay>
+                <Grid>
+                    <ui:SnackbarPresenter x:Name="RootSnackbar"/>
+                </Grid>
+            </ui:NavigationView.ContentOverlay>
 
-            <!-- Header -->
-            <Border Grid.Row="0" Height="56" Padding="28,0">
-                <TextBlock x:Name="TxtPageTitle" Text="Teammates" VerticalAlignment="Center" FontSize="17" FontWeight="SemiBold"/>
-            </Border>
-            <Rectangle Grid.Row="0" Height="1" VerticalAlignment="Bottom" Fill="{StaticResource BorderBrush}"/>
+        </ui:NavigationView>
 
-            <!-- Content -->
-            <Grid Grid.Row="1" Name="ContentGrid" Margin="28,24,28,24"/>
-        </Grid>
+        <!-- Content Dialog Host -->
+        <ui:ContentDialogHost x:Name="RootContentDialogHost" Grid.Row="1"/>
 
         <!-- System Tray Icon -->
-        <tb:TaskbarIcon x:Name="MyNotifyIcon"
+        <tb:TaskbarIcon x:Name="MyNotifyIcon" Grid.Row="0"
                         ToolTipText="CodeShare is active"
-                        ContextMenu="{StaticResource TrayMenu}"
-                        DoubleClickCommand="{Binding ShowWindowCommand}"/>
+                        DoubleClickCommand="{Binding ShowWindowCommand}">
+            <tb:TaskbarIcon.ContextMenu>
+                <ContextMenu>
+                    <MenuItem Header="Open CodeShare" Click="TrayOpen_Click"/>
+                    <Separator/>
+                    <MenuItem Header="Quit" Click="TrayExit_Click"/>
+                </ContextMenu>
+            </tb:TaskbarIcon.ContextMenu>
+        </tb:TaskbarIcon>
     </Grid>
-</Window>
+</ui:FluentWindow>

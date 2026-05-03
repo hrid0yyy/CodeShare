@@ -1,17 +1,18 @@
 using System.ComponentModel;
 using System.Windows;
 using System.Windows.Controls;
-using CodeShare.Interfaces;
+using System.Windows.Input;
+using System.Windows.Media;
 using CodeShare.Models.DTOs;
-using CodeShare.Wpf.ViewModels;
+using CodeShare.Desktop.ViewModels;
 
-namespace CodeShare.Wpf.Views;
+namespace CodeShare.Desktop.Views;
 
-public partial class TeammatesView : UserControl
+public partial class TeammatesPage : Page
 {
     private readonly TeammatesViewModel _viewModel;
 
-    public TeammatesView(TeammatesViewModel viewModel)
+    public TeammatesPage(TeammatesViewModel viewModel)
     {
         InitializeComponent();
         DataContext = viewModel;
@@ -48,6 +49,39 @@ public partial class TeammatesView : UserControl
                 Dispatcher.Invoke(() => InlineViewer.ShowPlaceholder());
                 break;
         }
+    }
+
+    private void ShareCard_Click(object sender, MouseButtonEventArgs e)
+    {
+        if (sender is FrameworkElement element && element.Tag is ShareDiscoveryDto share)
+        {
+            _viewModel.SelectedShare = share;
+        }
+    }
+
+    private void TeammatesList_PreviewMouseDown(object sender, MouseButtonEventArgs e)
+    {
+        var listBox = sender as ListBox;
+        if (listBox == null) return;
+
+        var clickedItem = GetListBoxItemFromPoint(listBox, e.GetPosition(listBox));
+        if (clickedItem == null)
+        {
+            listBox.SelectedItem = null;
+            _viewModel.SelectedTeammate = null;
+        }
+    }
+
+    private static ListBoxItem? GetListBoxItemFromPoint(ListBox listBox, Point point)
+    {
+        var element = listBox.InputHitTest(point) as DependencyObject;
+        while (element != null)
+        {
+            if (element is ListBoxItem item)
+                return item;
+            element = VisualTreeHelper.GetParent(element);
+        }
+        return null;
     }
 
     private void Teammate_Drop(object sender, DragEventArgs e)

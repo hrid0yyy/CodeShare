@@ -2,7 +2,7 @@ using System.Globalization;
 using System.Windows;
 using System.Windows.Data;
 
-namespace CodeShare.Wpf.Converters;
+namespace CodeShare.Desktop.Converters;
 
 public class BooleanToVisibilityConverter : IValueConverter
 {

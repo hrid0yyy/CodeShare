@@ -1,43 +1,120 @@
-<Window x:Class="CodeShare.Wpf.Views.FilePreviewWindow"
+<ui:FluentWindow x:Class="CodeShare.Desktop.Views.FilePreviewWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
         xmlns:avalonedit="http://icsharpcode.net/sharpdevelop/avalonedit"
-        Title="File Preview" Height="600" Width="900"
-        Background="{StaticResource AppBackground}"
-        WindowStartupLocation="CenterScreen">
+        Title="File Preview" Height="700" Width="1000"
+        WindowStartupLocation="CenterScreen"
+        ExtendsContentIntoTitleBar="True"
+        WindowBackdropType="Mica"
+        WindowCornerPreference="Round">
+
+    <ui:FluentWindow.Resources>
+        <SolidColorBrush x:Key="EditorBg" Color="#1E1E1E"/>
+        <SolidColorBrush x:Key="TabBarBg" Color="#181818"/>
+        <SolidColorBrush x:Key="ActiveTabBg" Color="#1E1E1E"/>
+        <SolidColorBrush x:Key="BreadcrumbBg" Color="#1E1E1E"/>
+        <SolidColorBrush x:Key="StatusBarBg" Color="#1F1F1F"/>
+        <SolidColorBrush x:Key="EditorFg" Color="#D4D4D4"/>
+        <SolidColorBrush x:Key="DimText" Color="#6A6A6A"/>
+        <SolidColorBrush x:Key="MedText" Color="#969696"/>
+        <SolidColorBrush x:Key="BrightText" Color="#CCCCCC"/>
+        <SolidColorBrush x:Key="AccentLine" Color="#444444"/>
+        <SolidColorBrush x:Key="GutterFg" Color="#6E7681"/>
+        <SolidColorBrush x:Key="RuleLine" Color="#2A2A2A"/>
+    </ui:FluentWindow.Resources>
+
     <Grid>
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
             <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
 
-        <!-- Header -->
-        <Border Grid.Row="0" Background="{StaticResource SidebarBackground}" Padding="20,10"
-                BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,0,0,1">
+        <ui:TitleBar Grid.Row="0" Title="CodeShare Preview"/>
+
+        <!-- Tab bar -->
+        <Border Grid.Row="1" Background="{StaticResource TabBarBg}" Height="36">
             <StackPanel Orientation="Horizontal">
-                <Path Data="M13,9V3.5L18.5,9M6,2C4.89,2 4,2.89 4,4V20A2,2 0 0,0 6,22H18A2,2 0 0,0 20,20V8L14,2H6Z"
-                      Fill="{StaticResource AccentBrush}" Width="16" Height="16" Stretch="Uniform"
-                      Margin="0,0,10,0" VerticalAlignment="Center"/>
-                <TextBlock x:Name="FileNameText" Text="" FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center"/>
-                <Border Background="{StaticResource CardBackground}" Margin="12,0,0,0" Padding="8,2" CornerRadius="4">
-                    <TextBlock x:Name="LanguageText" Text="" FontSize="10" Opacity="0.6" VerticalAlignment="Center"/>
+                <Border Background="{StaticResource ActiveTabBg}" Padding="14,0,14,0"
+                        BorderThickness="0,0,0,2" BorderBrush="{StaticResource AccentLine}">
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <Border x:Name="FileIconDot" Width="14" Height="14" CornerRadius="2" Margin="0,0,8,0"
+                                Background="#2D7AD6">
+                            <TextBlock x:Name="FileIconLetter" Text="" FontSize="9" FontWeight="Bold"
+                                       Foreground="White" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                       FontFamily="Cascadia Code, Consolas, monospace"/>
+                        </Border>
+                        <TextBlock x:Name="FileNameText" Text="" FontSize="12"
+                                   Foreground="{StaticResource BrightText}" VerticalAlignment="Center"
+                                   FontFamily="Segoe UI Variable Text, Segoe UI"/>
+                    </StackPanel>
                 </Border>
             </StackPanel>
         </Border>
 
-        <!-- AvalonEdit Code Editor -->
-        <avalonedit:TextEditor x:Name="Editor"
-                               Grid.Row="1"
-                               IsReadOnly="True"
-                               ShowLineNumbers="True"
-                               Background="#1E1E1E"
-                               Foreground="#D4D4D4"
-                               FontSize="13"
-                               FontFamily="Cascadia Code, Consolas, Courier New, monospace"
-                               BorderThickness="0"
-                               LineNumbersForeground="#555555"
-                               HorizontalScrollBarVisibility="Auto"
-                               VerticalScrollBarVisibility="Auto"
-                               Padding="4,8"/>
+        <!-- Breadcrumb -->
+        <Border Grid.Row="2" Background="{StaticResource BreadcrumbBg}" Height="26"
+                Padding="16,0" BorderThickness="0,0,0,1" BorderBrush="#2A2A2A">
+            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                <TextBlock x:Name="BreadcrumbText" Text="" FontSize="11"
+                           Foreground="{StaticResource DimText}"
+                           FontFamily="Segoe UI Variable Text, Segoe UI"/>
+                <TextBlock Text=" > " Foreground="#3C3C3C" FontSize="11"
+                           FontFamily="Segoe UI Variable Text, Segoe UI"/>
+                <Border Background="#2D2D30" Padding="6,1" CornerRadius="3">
+                    <TextBlock x:Name="LanguageText" Text="" FontSize="10"
+                               Foreground="{StaticResource MedText}"
+                               FontFamily="Cascadia Code, Consolas, monospace"/>
+                </Border>
+            </StackPanel>
+        </Border>
+
+        <!-- Editor -->
+        <Grid Grid.Row="3">
+            <Rectangle Width="1" Fill="{StaticResource RuleLine}" HorizontalAlignment="Left" Margin="76,0,0,0"/>
+            <avalonedit:TextEditor x:Name="Editor"
+                                   IsReadOnly="True"
+                                   ShowLineNumbers="True"
+                                   Background="{StaticResource EditorBg}"
+                                   Foreground="{StaticResource EditorFg}"
+                                   FontSize="13.5"
+                                   FontFamily="Cascadia Code, Cascadia Mono, Consolas, Courier New, monospace"
+                                   BorderThickness="0"
+                                   LineNumbersForeground="{StaticResource GutterFg}"
+                                   HorizontalScrollBarVisibility="Auto"
+                                   VerticalScrollBarVisibility="Auto"
+                                   Padding="12,6,12,6"
+                                   WordWrap="False"/>
+        </Grid>
+
+        <!-- Status bar -->
+        <Border Grid.Row="4" Background="{StaticResource StatusBarBg}" Height="24" Padding="14,0"
+                BorderThickness="0,1,0,0" BorderBrush="#2A2A2A">
+            <Grid>
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Left" VerticalAlignment="Center">
+                    <TextBlock Text="&#xE7B3;" FontFamily="Segoe Fluent Icons" FontSize="10"
+                               Foreground="#858585" VerticalAlignment="Center" Margin="0,0,5,0"/>
+                    <TextBlock Text="main" FontSize="11" Foreground="#969696" VerticalAlignment="Center"
+                               FontFamily="Segoe UI Variable Text, Segoe UI" Margin="0,0,16,0"/>
+                    <Border Width="1" Height="10" Background="#333333" Margin="0,0,12,0"/>
+                    <ui:SymbolIcon Symbol="Eye16" FontSize="10" Foreground="#858585" Margin="0,0,4,0"/>
+                    <TextBlock Text="Read Only" FontSize="11" Foreground="#969696" VerticalAlignment="Center"
+                               FontFamily="Segoe UI Variable Text, Segoe UI"/>
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                    <TextBlock x:Name="StatusLineCol" Text="Ln 1, Col 1" FontSize="11"
+                               Foreground="#969696" VerticalAlignment="Center" Margin="0,0,16,0"
+                               FontFamily="Segoe UI Variable Text, Segoe UI"/>
+                    <TextBlock Text="UTF-8" FontSize="11" Foreground="#969696" VerticalAlignment="Center"
+                               Margin="0,0,16,0" FontFamily="Segoe UI Variable Text, Segoe UI"/>
+                    <TextBlock x:Name="StatusLanguageText" Text="" FontSize="11"
+                               Foreground="#969696" VerticalAlignment="Center"
+                               FontFamily="Segoe UI Variable Text, Segoe UI"/>
+                </StackPanel>
+            </Grid>
+        </Border>
     </Grid>
-</Window>
+</ui:FluentWindow>

@@ -8,16 +8,19 @@ using CodeShare.Models.DTOs;
 using Microsoft.Win32;
 using System.IO;
 
-using CodeShare.Wpf.Commands;
-using CodeShare.Wpf.Helpers;
-using CodeShare.Wpf.Views;
+using CodeShare.Desktop.Commands;
+using CodeShare.Desktop.Helpers;
+using CodeShare.Desktop.Views;
 using Serilog;
+using Wpf.Ui;
+using Wpf.Ui.Controls;
 
-namespace CodeShare.Wpf.ViewModels;
+namespace CodeShare.Desktop.ViewModels;
 
 public class TeammatesViewModel : INotifyPropertyChanged
 {
     private readonly IPeerService _peerService;
+    private readonly ISnackbarService _snackbarService;
     private readonly DispatcherTimer _timer;
     private TeammateDto? _selectedTeammate;
     private ObservableCollection<ShareDiscoveryDto> _selectedTeammateShares = new();
@@ -100,10 +103,11 @@ public class TeammatesViewModel : INotifyPropertyChanged
         set { _viewError = value; OnPropertyChanged(); }
     }
 
-    public TeammatesViewModel(IPeerService peerService)
+    public TeammatesViewModel(IPeerService peerService, ISnackbarService snackbarService)
     {
         _peerService = peerService;
-        
+        _snackbarService = snackbarService;
+
         DownloadCommand = new RelayCommand(async (p) => await ExecuteDownload(p), (p) => p is TreeNode node && !node.IsDirectory && SelectedShare?.AllowDownload == true);
         PreviewCommand = new RelayCommand(async (p) => await ExecutePreview(p), (p) => p is TreeNode node && !node.IsDirectory && SelectedShare?.AllowDownload == true && LanguageHelper.IsPreviewable(node.Name));
         ViewFileInlineCommand = new RelayCommand(async (p) => await ExecuteViewInline(p), (p) => p is TreeNode node && !node.IsDirectory && SelectedShare?.AllowDownload == true && LanguageHelper.IsPreviewable(node.Name));
@@ -112,7 +116,6 @@ public class TeammatesViewModel : INotifyPropertyChanged
 
         _timer = new DispatcherTimer
         {
-            // Performance Issue #25: Use longer interval (30s) instead of 5s
             Interval = TimeSpan.FromSeconds(30)
         };
         _timer.Tick += async (s, e) => await RefreshTeammates();
@@ -164,7 +167,9 @@ public class TeammatesViewModel : INotifyPropertyChanged
             var content = await _peerService.GetFileContentAsync(SelectedTeammate.Name, SelectedShare.Alias, node.Path);
             if (content.StartsWith("Error:"))
             {
-                System.Windows.MessageBox.Show(content, "Preview Error");
+                _snackbarService.Show("Preview Error", content,
+                    ControlAppearance.Danger, new SymbolIcon(SymbolRegular.ErrorCircle24),
+                    TimeSpan.FromSeconds(4));
                 return;
             }
 
@@ -174,7 +179,9 @@ public class TeammatesViewModel : INotifyPropertyChanged
         catch (Exception ex)
         {
             Log.Error(ex, "Failed to preview file {File}", node.Name);
-            System.Windows.MessageBox.Show($"Failed to preview file: {ex.Message}", "Error");
+            _snackbarService.Show("Error", $"Failed to preview file: {ex.Message}",
+                ControlAppearance.Danger, new SymbolIcon(SymbolRegular.ErrorCircle24),
+                TimeSpan.FromSeconds(4));
         }
     }
 
@@ -190,7 +197,9 @@ public class TeammatesViewModel : INotifyPropertyChanged
         if (dialog.ShowDialog() == true)
         {
             var result = await _peerService.DownloadFileAsync(SelectedTeammate.Name, SelectedShare.Alias, node.Path, dialog.FolderName);
-            System.Windows.MessageBox.Show(result, "Download");
+            _snackbarService.Show("Download", result,
+                ControlAppearance.Success, new SymbolIcon(SymbolRegular.ArrowDownload24),
+                TimeSpan.FromSeconds(4));
         }
     }
 
@@ -209,7 +218,9 @@ public class TeammatesViewModel : INotifyPropertyChanged
             foreach (var fileName in dialog.FileNames)
             {
                 var result = await _peerService.SendFileAsync(fileName, SelectedTeammate.Name, SelectedShare.Alias);
-                System.Windows.MessageBox.Show(result, "Upload");
+                _snackbarService.Show("Upload", result,
+                    ControlAppearance.Success, new SymbolIcon(SymbolRegular.ArrowUpload24),
+                    TimeSpan.FromSeconds(3));
             }
             _ = LoadTreeForSelectedShare().ContinueWith(t => { if (t.IsFaulted) Log.Error(t.Exception, "Error refreshing share tree after upload"); });
         }
@@ -218,7 +229,7 @@ public class TeammatesViewModel : INotifyPropertyChanged
     private async Task ExecuteSendFiles(object? parameter)
     {
         if (parameter is not object[] values || values.Length != 2) return;
-        
+
         var files = values[0] as string[];
         var teammate = values[1] as TeammateDto;
 
@@ -227,7 +238,9 @@ public class TeammatesViewModel : INotifyPropertyChanged
             foreach (var file in files)
             {
                 var result = await _peerService.SendFileAsync(file, teammate.Name);
-                System.Windows.MessageBox.Show(result, "File Transfer");
+                _snackbarService.Show("File Transfer", result,
+                    ControlAppearance.Success, new SymbolIcon(SymbolRegular.Send24),
+                    TimeSpan.FromSeconds(3));
             }
         }
     }
@@ -269,10 +282,9 @@ public class TeammatesViewModel : INotifyPropertyChanged
         try
         {
             var discovered = await _peerService.DiscoverTeammatesAsync();
-            
+
             System.Windows.Application.Current.Dispatcher.Invoke(() =>
             {
-                // Remove teammates who are no longer on the network (deduplicated by IP)
                 var toRemove = Teammates.Where(t => !discovered.Any(d => d.Ip == t.Ip)).ToList();
                 foreach (var t in toRemove) Teammates.Remove(t);
 
@@ -285,7 +297,6 @@ public class TeammatesViewModel : INotifyPropertyChanged
                     }
                     else if (existing.Name != d.Name)
                     {
-                        // Code Quality Issue #18: Reflect name changes
                         var index = Teammates.IndexOf(existing);
                         Teammates[index] = d;
                     }

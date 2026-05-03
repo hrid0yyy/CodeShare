@@ -4,7 +4,7 @@ using System.Runtime.CompilerServices;
 using CodeShare.Interfaces;
 using CodeShare.Models;
 
-namespace CodeShare.Wpf.ViewModels;
+namespace CodeShare.Desktop.ViewModels;
 
 public class SharesViewModel : INotifyPropertyChanged
 {

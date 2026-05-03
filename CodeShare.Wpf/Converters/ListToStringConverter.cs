@@ -1,7 +1,7 @@
 using System.Globalization;
 using System.Windows.Data;
 
-namespace CodeShare.Wpf.Converters;
+namespace CodeShare.Desktop.Converters;
 
 public class ListToStringConverter : IValueConverter
 {
