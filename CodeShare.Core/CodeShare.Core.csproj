@@ -12,6 +12,7 @@
 
   <ItemGroup>
     <PackageReference Include="Makaretu.Dns.Multicast" Version="0.27.0" />
+    <PackageReference Include="System.Text.RegularExpressions" Version="4.3.0" />
     <PackageReference Include="Zeroconf" Version="3.7.16" />
   </ItemGroup>
 
